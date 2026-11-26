@@ -264,6 +264,7 @@
     h += '<div class="f-line f-actions"><h3>Keep this chart</h3><div class="act-row">' +
       '<label class="act-name">Name <input type="text" id="f-name" maxlength="60" autocomplete="off" placeholder="e.g. Me, or Mum" value="' + TC.esc(nameField) + '"></label>' +
       '<button type="button" class="act-btn" data-act="save">Save to my people</button>' +
+      '<button type="button" class="act-btn" data-act="card">Save as picture</button>' +
       '<button type="button" class="act-btn" data-act="print">Print or save as PDF</button></div>' +
       '<p class="hint act-status" role="status" data-act-status></p></div>';
     el.found.innerHTML = h;
@@ -313,6 +314,17 @@
       var r = window.TCPeople.add(personFromCalc(nm));
       actStatus(r.ok ? (r.updated ? "Updated “" + nm + "”." : "Saved “" + nm + "”.") + " It stays in this browser; the backup under Saved people keeps a copy elsewhere."
         : r.blocked ? "This browser would not keep it (a private window?). Print the reading instead, or try a normal window." : "Could not save this chart.");
+      return;
+    }
+    /* the My Chart card: one picture of the lights (js/chartcard.js); no birth details on it */
+    if (a.getAttribute("data-act") === "card") {
+      var n2 = ["sun", "moon", "rising"].filter(function (x) { return chosen[x]; }).length;
+      if (n2 < 2) { actStatus("Choose at least two of your lights above first, for example the Sun and the Moon."); return; }
+      if (!window.TCCard) return;
+      actStatus("Making your card…");
+      window.TCCard.save({ name: nm, chosen: chosen })
+        .then(function () { actStatus("Your card is saved as a picture. The birth date, time and place are not on it."); })
+        .catch(function () { actStatus("The card could not be made in this browser. Printing the reading still works."); });
       return;
     }
     /* print or save as PDF */

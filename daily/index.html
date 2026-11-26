@@ -126,7 +126,12 @@ if(d.readyState==="complete")setTimeout(arm,0);else w.addEventListener("load",fu
 <button type="button" data-zone="utc" aria-pressed="true">UTC</button><button type="button" data-zone="local" aria-pressed="false">My clock</button><button type="button" data-zone="analog" aria-pressed="false">Analog</button>
 </span>
 <span class="sim-tag" data-sim hidden><span data-live>Simulated time</span> <button type="button" data-cist-now>Back to now</button></span>
+<span class="awake">
+<button type="button" class="awake-btn" data-awake aria-pressed="false" title="Ask the browser not to put the screen to sleep while this page is open"><svg class="awake-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle class="pupil" cx="12" cy="12" r="3"/></svg><span>Keep screen on</span></button>
+<select class="awake-for" data-awake-for aria-label="How long to keep the screen on"><option value="0">while open</option><option value="60">for 1 hour</option><option value="180">for 3 hours</option></select>
+</span>
 </div>
+<p class="awake-msg" data-awake-msg role="status"></p>
 <p class="sr" data-cist-read></p>
 </div>
 

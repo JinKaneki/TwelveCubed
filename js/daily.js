@@ -697,3 +697,67 @@ var ORN = (function () {
   mountCosmos();
   mountMoonCal();
 })();
+
+/* R34: "Keep screen on" next to the clocks (the Screen Wake Lock API). Off at every visit. While it is on, the browser is asked
+   not to put the screen to sleep; the request is given back when the tab is hidden and asked for again when it is shown, and it ends
+   at the time chosen or when the page is left. If the browser refuses (battery saver) or has no such feature, the page says so plainly. */
+(function () {
+  "use strict";
+  var btn = document.querySelector("[data-awake]");
+  if (!btn) return;
+  var sel = document.querySelector("[data-awake-for]"), msg = document.querySelector("[data-awake-msg]");
+  var lock = null, want = false, until = 0, timer = 0;
+  function noop() {}
+  function say(t) { if (msg) msg.textContent = t; }
+  function clock(ts) { try { return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+  function paint() { btn.setAttribute("aria-pressed", want ? "true" : "false"); }
+  function onText() {
+    return until ? "The screen will stay on until " + clock(until) + ", or until you leave this page." : "The screen will stay on while this page is open.";
+  }
+  function refused() {
+    want = false; until = 0; clearTimeout(timer); lock = null; paint();
+    say("The browser would not keep the screen on. Battery saver and low power mode often refuse; it may work once they are off.");
+  }
+  function acquire() {
+    if (!want || lock || document.visibilityState !== "visible") return Promise.resolve();
+    return navigator.wakeLock.request("screen").then(function (s) {
+      if (!want) { s.release().catch(noop); return; }
+      lock = s;
+      s.addEventListener("release", function () {
+        if (lock !== s) return;
+        lock = null;
+        if (want && document.visibilityState === "visible") { want = false; until = 0; clearTimeout(timer); paint(); say("The browser let the screen sleep again, which it does in battery saver. Tap to ask once more."); }
+      });
+      say(onText());
+    });
+  }
+  function off(text) {
+    want = false; until = 0; clearTimeout(timer);
+    var l = lock; lock = null;
+    if (l) l.release().catch(noop);
+    paint(); say(text || "");
+  }
+  function expire() { if (want && until && Date.now() >= until - 1000) off("The time you set is up. The screen may sleep again."); }
+  function arm() {
+    var mins = parseInt(sel && sel.value, 10) || 0;
+    until = mins ? Date.now() + mins * 60000 : 0;
+    clearTimeout(timer);
+    if (mins) timer = setTimeout(expire, mins * 60000 + 500);
+  }
+  btn.addEventListener("click", function () {
+    if (want) { off("The screen may sleep again."); return; }
+    if (!(navigator.wakeLock && navigator.wakeLock.request)) {
+      say("This browser cannot keep the screen on from a web page. It needs a recent Chrome, Edge, Firefox or Safari, on a secure (https) page.");
+      return;
+    }
+    want = true; arm(); paint();
+    acquire().catch(refused);
+  });
+  if (sel) sel.addEventListener("change", function () { if (want) { arm(); say(onText()); } });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" || !want) return;
+    if (until && Date.now() >= until) { expire(); return; }
+    acquire().catch(refused);
+  });
+  window.addEventListener("pagehide", function () { if (want) off(""); });
+})();

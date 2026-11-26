@@ -41,18 +41,36 @@
   }
 
   function lightsRow(ch) {
-    return '<ul class="rs-lights">' + LIGHTS.filter(function (k) { return ch[k]; }).map(function (k) {
-      return "<li>" + TC.glyph(ch[k]) + "<span><b>" + NAME[k] + "</b> in " + esc(ch[k]) + "</span></li>";
+    return '<ul class="rs-trio">' + LIGHTS.filter(function (k) { return ch[k]; }).map(function (k) {
+      return '<li class="rs-light">' + TC.glyph(ch[k]) + "<b>" + NAME[k].toUpperCase() + "</b><span>" + esc(ch[k]) + "</span></li>";
     }).join("") + "</ul>";
+  }
+
+  /* the cover page: the TwelveCubed mark, the name, the three lights large, the portrait's title and essence (the My Chart card, in print) */
+  function cover(o) {
+    var ch = o.chosen, name = String(o.name || "").trim(), all3 = ch.sun && ch.moon && ch.rising, title = "", essence = "";
+    if (all3) { title = TC.titleOf(ch.sun, ch.moon, ch.rising) || ""; essence = TC.essenceOf(ch.sun, ch.moon, ch.rising) || ""; }
+    else {
+      var kind = ch.sun && ch.moon ? ["sun-moon", ch.sun, ch.moon] : ch.sun && ch.rising ? ["sun-rising", ch.sun, ch.rising] : ch.moon && ch.rising ? ["moon-rising", ch.moon, ch.rising] : null;
+      var t = kind && pairText(kind[0], kind[1], kind[2]);
+      if (t) { title = t[0]; }
+    }
+    return '<header class="rs-head rs-cover">' +
+      '<svg class="rs-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><use href="#tc-logo"/></svg>' +
+      '<p class="rs-wordmark">TwelveCubed</p>' +
+      '<p class="rs-kicker">A reading of the three lights</p>' +
+      "<h1>" + esc(name || "Your chart") + "</h1>" + lightsRow(ch) +
+      (title ? '<h2 class="rs-ctitle">' + esc(title) + "</h2>" : "") +
+      (essence ? '<p class="rs-cess">' + esc(essence) + "</p>" : "") +
+      (o.birth ? '<p class="rs-birth">' + esc(o.birth) + "</p>" : "") +
+      '<p class="rs-cmotto">Twelve signs, three lights, one of you.</p></header>';
   }
 
   function build(o) {
     var ch = o.chosen, name = String(o.name || "").trim(), h = "";
     var all3 = ch.sun && ch.moon && ch.rising;
     h += '<article id="reading-sheet" class="rs" aria-hidden="true">';
-    h += '<header class="rs-head"><p class="rs-kicker">TwelveCubed &middot; a reading of the three lights</p>' +
-      "<h1>" + esc(name || "Your reading") + "</h1>" +
-      (o.birth ? '<p class="rs-birth">' + esc(o.birth) + "</p>" : "") + lightsRow(ch) + "</header>";
+    h += cover(o);
 
     if (all3) {
       var key = TC.slug(ch.sun) + "-" + TC.slug(ch.moon) + "-" + TC.slug(ch.rising);

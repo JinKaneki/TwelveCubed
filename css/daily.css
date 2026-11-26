@@ -642,3 +642,17 @@
   filter: drop-shadow(0 0 1.1rem rgba(255, 166, 38, 0.3)); }
 :root[data-theme="light"] .rc-wide { filter: drop-shadow(0 0 0.9rem rgba(173, 97, 0, 0.28)); }
 @media (max-width: 40rem) { .rc-wide { grid-row: 3; width: 100%; margin-top: 0.4rem; } }
+
+/* R34: "Keep screen on" beside the clocks (js/daily.js, tools/daily_page.py) */
+.awake { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: nowrap; justify-content: center; max-width: 100%; }
+.awake-btn { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 0.4rem; min-height: 2.2rem; padding: 0.45rem 0.8rem 0.45rem 0.65rem; font: 400 0.8rem/1 var(--text); letter-spacing: 0.02em; white-space: nowrap;
+  color: var(--paper-dim); background: none; border: 1px solid var(--rule-strong); border-radius: 999px; cursor: pointer; }
+.awake-btn:hover { background: var(--wash); }
+.awake-btn:focus-visible, .awake-for:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; }
+.awake-ic { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.awake-btn[aria-pressed="true"] { background: var(--rota); color: var(--on-rota); border-color: var(--rota); font-weight: 600; box-shadow: 0 0 0.9rem var(--rota-glow); }
+.awake-btn[aria-pressed="true"] .pupil { fill: currentColor; }
+.awake-for { flex: 0 1 auto; min-width: 0; min-height: 2.2rem; padding: 0.35rem 0.4rem; font: 400 0.78rem/1 var(--text); color: var(--paper); background: var(--wash); border: 1px solid var(--rule-strong); border-radius: 0.6rem; color-scheme: dark; }
+:root[data-theme="light"] .awake-for { color-scheme: light; }
+.awake-for option { color: #08104a; background: #fff; }
+.awake-msg { min-height: 1.4em; margin: 0.6rem 0 0; text-align: center; font-size: 0.86rem; color: var(--paper-dim); }

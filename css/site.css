@@ -509,6 +509,23 @@ input::placeholder { color: var(--paper-faint); }
   .rs-wheel { height: 238mm; text-align: center; }
   .rs-wheel > svg { height: 100%; width: auto; max-width: 100%; }
   .rs-foot { margin-top: 8mm; padding-top: 2mm; border-top: 0.2mm solid #aab; font-size: 8pt; color: #4c5688; }
+  /* R34: the cover page, the My Chart card in print (reading.js cover()) */
+  .rs-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 238mm; margin: 0; padding: 0 6mm; border-bottom: 0; break-after: page; }
+  .rs-mark { width: 40mm; height: 40mm; display: block; margin: 0 0 3mm; }
+  .rs-wordmark { margin: 0; font: 400 24pt/1.2 var(--display); color: #08104a; }
+  .rs-cover .rs-kicker { margin-top: 5mm; }
+  .rs-cover h1 { margin: 4mm 0 0; font: italic 400 30pt/1.15 var(--display); color: #8a4f00; }
+  .rs-trio { display: flex; justify-content: center; gap: 0 16mm; margin: 12mm 0 0; padding: 0; list-style: none; }
+  .rs-light { display: flex; flex-direction: column; align-items: center; min-width: 38mm; }
+  .rs-light .gl { width: 20mm; height: 20mm; margin: 0 0 3mm; vertical-align: 0; }
+  .rs .rs-light .gl.fire { color: #c2502c !important; } .rs .rs-light .gl.earth { color: #8a6a12 !important; }
+  .rs .rs-light .gl.air { color: #1f6f9f !important; } .rs .rs-light .gl.water { color: #1f7d61 !important; }
+  .rs-light b { font: 600 8.5pt/1.2 var(--text); letter-spacing: 0.22em; color: #4c5688; }
+  .rs-light span { margin-top: 1.5mm; font: 400 17pt/1.2 var(--display); color: #08104a; }
+  .rs-cover .rs-ctitle { margin: 16mm 0 0; font: italic 400 26pt/1.2 var(--display); color: #8a4f00; }
+  .rs-cess { max-width: 140mm; margin: 5mm 0 0; font: 400 12pt/1.6 var(--text); color: #08104a; }
+  .rs-cover .rs-birth { margin-top: 12mm; }
+  .rs-cmotto { margin: 10mm 0 0; font: italic 400 12pt/1.3 var(--display); color: #8a4f00; }
 }
 
 .by-hand { margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid var(--rule); }
@@ -1248,4 +1265,98 @@ html { scroll-padding-top: 5rem; }
 .about-page .about-pic img { display: block; width: 100%; height: auto; border-radius: 0.8rem; box-shadow: 0 0 0 1px var(--rule-strong), var(--shadow); }
 .about-page .about-frog { max-width: 36rem; }
 .about-page .about-cham { max-width: 19rem; margin-top: 2.2rem; margin-bottom: 2rem; }
-@media (max-width: 34rem) { .about-page .about-cham { max-width: min(17rem, 100%); } }
+.about-page .about-falcon { max-width: 19rem; margin-top: 2.2rem; margin-bottom: 2rem; }
+@media (max-width: 34rem) { .about-page .about-cham, .about-page .about-falcon { max-width: min(17rem, 100%); } }
+
+/* ---------- R34: the Wheel of 231 Gates (petals/sacred-geometry/sefer-yetzirah-wheel.html; js/yetzirah.js; tools/petals/yetzirah.py) ---------- */
+.yz { margin: 1.4rem 0 2.2rem; }
+.yz-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; margin: 0 0 1.1rem; }
+.yz:not(.is-js) .yz-ctl, .yz:not(.is-js) .yz-panel { display: none; }
+.yz .yz-view[hidden], .yz .yz-turn[hidden] { display: none; }
+.yz-tabs { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 0.6rem; overflow: hidden; }
+.yz-tabs button, .yz-turn button { font: 400 0.95rem/1 var(--text); color: var(--paper); background: none; border: 0; padding: 0.75rem 1rem; min-height: 2.75rem; cursor: pointer; }
+.yz-tabs button[aria-selected="true"] { background: var(--wash); color: var(--yoh-ink); font-weight: 600; }
+.yz-tabs button:hover, .yz-turn button:hover { background: var(--wash); }
+.yz-turn { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 0.6rem; overflow: hidden; }
+.yz-turn button + button { border-left: 1px solid var(--rule); }
+.yz-tabs button:focus-visible, .yz-turn button:focus-visible, .yz-gate:focus-visible { outline: 2px solid var(--rota); outline-offset: -2px; }
+.yz-trad { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; align-items: center; font-size: 0.9rem; color: var(--paper-dim); }
+.yz-trad legend { float: left; margin-right: 0.8rem; padding: 0; }
+.yz-trad label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; cursor: pointer; }
+.yz-trad input { accent-color: var(--rota); width: 1.05rem; height: 1.05rem; }
+.yz-main { display: grid; grid-template-columns: minmax(0, 36rem) minmax(0, 1fr); gap: 1.4rem 2.2rem; align-items: start; }
+.yz-fig .yz-svg { display: block; width: 100%; height: auto; border-radius: 14px; touch-action: manipulation; }
+.yz-svg .plate { fill: #0a1626; }
+.yz-svg text { font-family: "Noto Serif Hebrew", "Times New Roman", serif; text-anchor: middle; dominant-baseline: central; user-select: none; }
+.yz-svg .ch { stroke: #ffe500; stroke-opacity: 0.15; stroke-width: 0.8; fill: none; transition: stroke-opacity 0.25s, stroke-width 0.25s; }
+.yz-svg .ch.is-on { stroke-opacity: 0.78; stroke-width: 1.4; }
+.yz-svg .ch.is-pick { stroke: #fff; stroke-opacity: 1; stroke-width: 2.6; }
+.yz-svg .nd { cursor: pointer; outline: none; }
+.yz-svg .nd circle { fill: #0a1626; stroke: var(--c); stroke-width: 1.6; transition: fill 0.2s; }
+.yz-svg .nd text { fill: var(--c); font-size: 26px; font-weight: 600; }
+.yz-svg .nd:hover circle { fill: color-mix(in srgb, var(--c) 22%, #0a1626); }
+.yz-svg .nd.is-sel circle { fill: color-mix(in srgb, var(--c) 34%, #0a1626); stroke-width: 3; }
+.yz-svg .nd.is-pick circle { stroke: #fff; stroke-width: 3; }
+.yz-svg .nd:focus-visible circle { stroke: #fff; stroke-width: 3.4; }
+.yz-svg .hub { fill: #0a1626; stroke: #ffe500; stroke-opacity: 0.45; stroke-width: 1; }
+.yz-svg .hub-n { fill: #ffe500; font-family: "IM Fell English", Georgia, serif; font-size: 52px; transform: translateY(-8px); }
+.yz-svg .hub-t { fill: #b59f00; font-family: Georgia, serif; font-size: 15px; letter-spacing: 0.2em; text-transform: uppercase; }
+.yz-svg .pointer { fill: #ffe500; }
+.yz-svg .rg { fill: none; stroke: #ffe500; stroke-opacity: 0.22; stroke-width: 1; }
+.yz-svg .rg.tri, .yz-svg .rg.hep { stroke-opacity: 0.4; }
+.yz-panel { border: 1px solid var(--rule-strong); border-radius: 0.8rem; background: var(--wash-faint); padding: 1.1rem 1.25rem 1.3rem; min-height: 14rem; }
+.yz-card-head { display: flex; align-items: center; gap: 1rem; margin: 0 0 0.7rem; }
+.yz-big { font: 600 4.2rem/1 "Noto Serif Hebrew", "Times New Roman", serif; color: var(--yoh-ink); }
+.yz-card-head h2 { margin: 0; font: 400 1.7rem/1.2 var(--display); }
+.yz-card-head p { margin: 0.15rem 0 0; color: var(--paper-dim); font-size: 0.92rem; }
+.yz-panel dl { margin: 0 0 0.8rem; display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.1rem; }
+.yz-panel dt { color: var(--paper-dim); font-size: 0.85rem; letter-spacing: 0.05em; padding-top: 0.12rem; }
+.yz-panel dd { margin: 0; }
+.yz-panel a { color: var(--yoh-ink); }
+.yz-src { margin-left: 0.4rem; font-size: 0.78rem; color: var(--paper-faint); letter-spacing: 0.04em; }
+.yz-note { margin: 0 0 0.9rem; color: var(--paper-dim); font-size: 0.95rem; }
+.yz-panel h3 { margin: 1.1rem 0 0.5rem; font: 600 0.8rem/1.3 var(--text); letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper-dim); }
+.yz-gates { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.9rem, 1fr)); gap: 0.4rem; }
+.yz-gate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; min-height: 3.3rem; padding: 0.3rem; background: none; color: var(--paper); border: 1px solid var(--rule); border-radius: 0.5rem; cursor: pointer; font: 400 0.7rem/1.1 var(--text); }
+.yz-gate .yz-he { font-size: 1.3rem; line-height: 1.1; }
+.yz-gate:hover { background: var(--wash); }
+.yz-gate.is-pick { border-color: var(--yoh-ink); background: var(--wash); }
+.yz-gn { color: var(--paper-faint); }
+.yz-pick { margin: 0.8rem 0 0; padding: 0.6rem 0.8rem; border-left: 3px solid var(--yoh-ink); background: var(--wash); }
+.yz-he { font-family: "Noto Serif Hebrew", "Times New Roman", serif; }
+.yz-table .yz-he { font-size: 1.25rem; margin-right: 0.3rem; }
+.yz-table .yz-v { color: var(--paper-faint); font-size: 0.85rem; margin-left: 0.2rem; }
+.yz-page h2 { font: 400 1.6rem/1.3 var(--display); margin: 2.5rem 0 0.6rem; }
+@media (max-width: 62rem) { .yz-main { grid-template-columns: minmax(0, 1fr); } .yz-fig { max-width: 36rem; } }
+@media (max-width: 40rem) {
+  .yz-ctl { gap: 0.5rem 0.8rem; }
+  .yz-tabs button, .yz-turn button { padding: 0.75rem 0.8rem; font-size: 0.9rem; }
+  .yz-big { font-size: 3.4rem; }
+  .yz-table thead th:nth-child(3), .yz-table tbody td:nth-child(3) { font-size: 0.9rem; }
+}
+@media (prefers-reduced-motion: reduce) { .yz-svg .ch { transition: none; } }
+@media print { .yz-ctl, .yz-gates { display: none; } }
+
+/* ---------- R34: Hebrew letters on the zodiac man (petals/homo-zodiacalis/letters.html) ---------- */
+.zodiac-man .hl { font: 600 26px "Noto Serif Hebrew", "Times New Roman", serif; text-anchor: middle; dominant-baseline: central; fill: var(--paper); }
+.zodiac-man .hl.fire { fill: var(--fire); } .zodiac-man .hl.earth { fill: var(--earth); }
+.zodiac-man .hl.air { fill: var(--air); } .zodiac-man .hl.water { fill: var(--water); }
+.zodiac-man .disc.double { stroke: var(--yoh-ink); } .zodiac-man .hl.double { fill: var(--yoh-ink); }
+.zodiac-man .lab.c { text-anchor: middle; font-size: 15px; }
+.zodiac-man.zm-face { max-width: 27rem; margin: 0 auto; }
+.homo-more { margin: 1.4rem 0 0; }
+.homo-face { display: grid; grid-template-columns: minmax(0, 27rem) minmax(0, 1fr); gap: 1.5rem 2.4rem; align-items: start; margin-top: 3rem; }
+.homo-face-fig { margin: 0; }
+.homo-face .homo-text h2 { font: 400 1.6rem/1.3 var(--display); margin: 0 0 0.6rem; }
+.homo-face .homo-text h2 + p + h2 { margin-top: 1.8rem; }
+.homo-letters-table .yz-he { font-size: 1.2rem; margin-right: 0.25rem; }
+@media (max-width: 62rem) { .homo-face { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) {
+  .homo-letters-table thead th:nth-child(2), .homo-letters-table tbody td:nth-child(2) { display: none; }
+  .homo-letters-table thead th:nth-child(3), .homo-letters-table tbody td:nth-child(3) { display: table-cell; }
+}
+
+/* R36: the letters-and-numbers picture on the 231 Gates page, and the redrawn pictures (set square, rune board) */
+.yz-values { margin: 1.6rem auto; max-width: 30rem; }
+.yz-values img { display: block; width: 100%; height: auto; border-radius: 0.8rem; box-shadow: 0 0 0 1px var(--rule-strong), var(--shadow); background: #f7f6f2; }
+.yz-values figcaption { margin-top: 0.6rem; font-size: 0.88rem; color: var(--paper-dim); text-align: center; }
