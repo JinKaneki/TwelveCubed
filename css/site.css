@@ -1452,6 +1452,8 @@ html { scroll-padding-top: 5rem; }
 .msw-a-square { stroke: var(--w-sq); stroke-dasharray: 8 5; } .msw-a-trine { stroke: var(--w-tri); }
 .msw-a-opposition { stroke: var(--w-opp); stroke-dasharray: 15 5 2 5; }
 .msw-ch.dim { opacity: 0.12; } .msw-ch.on { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
+.msw-key { --w-conj: var(--rota); --w-sext: #56c8ee; --w-sq: #ff5d73; --w-tri: #5fd38d; --w-opp: #ffb02e; }      /* the key sits outside the picture, so it needs the line colours too */
+:root[data-theme="light"] .msw-key { --w-sext: #127fa8; --w-sq: #c8213a; --w-tri: #178a4a; --w-opp: #b86a00; }
 .msw-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.82rem; color: var(--paper-dim); }
 .msw-key li { display: inline-flex; align-items: center; gap: 0.4rem; }
 .msw-key .msw-ch { stroke-width: 2.4px; }
@@ -1505,3 +1507,44 @@ html { scroll-padding-top: 5rem; }
 .gem-paper, :root[data-theme="light"] .gem-paper { background: #fff4dc; }
 .gem-paper img { mix-blend-mode: multiply; }
 .gem-big.gem-paper { padding: clamp(0.6rem, 2.4vw, 1.3rem); }
+
+/* ---- R40: the Home page, after the Horus Eye: the Aten, the two Ma'at with the ankh between them, the three gods of Abydos on their barge ---- */
+.aten, .abydos { width: min(40rem, calc(100% - 2 * var(--gutter, 1.2rem))); margin: clamp(1rem, 3vw, 2rem) auto clamp(1.5rem, 4vw, 3rem); }
+.aten img, .abydos img { display: block; width: 100%; height: auto; }
+.aten img { filter: drop-shadow(0 0 20px rgba(250, 197, 58, 0.32)); }
+:root[data-theme="light"] .aten img { filter: drop-shadow(0 1px 0 rgba(150, 100, 0, 0.55)) drop-shadow(0 6px 12px rgba(8, 16, 74, 0.16)); }
+.abydos img { filter: drop-shadow(0 0 18px rgba(250, 197, 58, 0.2)); }
+:root[data-theme="light"] .abydos img { filter: drop-shadow(0 6px 14px rgba(8, 16, 74, 0.18)); }
+/* R40b: the Key of Life. The two Ma'at are set aside as on the Hebrew letters (the same em scale, the same size, wide apart), the ankh between them with a small
+   title over it. Nothing sits on a plaque: the pictures stand straight on the page, so the ankh (a black line drawing) has a light version for the dark page. */
+.keylife { --kl-e: clamp(5px, calc((100vw - 2 * var(--gutter, 1.2rem)) / 87), 17px); --kl-glow: rgba(255, 166, 38, 0.34);
+  width: 100%; margin: clamp(1.8rem, 5vw, 3.4rem) 0 clamp(1.4rem, 4vw, 2.6rem); padding: 0 var(--gutter, 1.2rem); font-size: var(--kl-e); line-height: 1.2; text-align: center; }
+:root[data-theme="light"] .keylife { --kl-glow: rgba(173, 97, 0, 0.26); }
+.kl-frame { display: flex; align-items: flex-end; justify-content: space-between; width: 87em; max-width: 100%; margin: 0 auto; }
+.kl-maat { flex: none; display: block; width: 23em; height: auto; margin: 0 0.2em; filter: drop-shadow(0 0 0.9em var(--kl-glow)); pointer-events: none; }
+.kl-maat-l { transform: scaleX(-1); }      /* the left one is turned, so the two look at each other across the ankh */
+.kl-mid { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; }
+.keylife .kl-title { margin: 0 0 0.45em; font: italic 400 1.9em/1.15 var(--display); letter-spacing: 0.05em; color: var(--rota-ink); text-shadow: 0 0 1em var(--rota-glow); text-transform: none; }
+.kl-ankh { display: block; width: auto; height: 21.5em; max-width: 100%; }
+.kl-ankh.kl-night { filter: drop-shadow(0 0 0.9em var(--kl-glow)); }
+.keylife .kl-day { display: none; }
+:root[data-theme="light"] .keylife .kl-night { display: none; }
+:root[data-theme="light"] .keylife .kl-day { display: block; filter: drop-shadow(0 0.3em 0.6em rgba(8, 16, 74, 0.18)); }
+@media (max-width: 40rem) {
+  .keylife { --kl-e: clamp(5px, calc((100vw - 2 * var(--gutter, 1.2rem)) / 41.4), 17px); }
+  .kl-frame { width: 41em; align-items: flex-start; }
+  .kl-maat { width: 11.6em; margin: 0.6em 0 0; }
+  .kl-ankh { height: 23em; }
+}
+/* the two eyes of Horus on About: the picture and its mirror, facing each other (on the paper plaque like the other pictures of that page) */
+.about-page .egy-eyes { max-width: 40rem; }
+.egy-eyes .eyes-row { display: flex; align-items: center; justify-content: center; gap: clamp(0.4rem, 3vw, 1.6rem); }
+.egy-eyes .eyes-row img { width: 48%; flex: none; }
+.egy-eyes .eyes-row .eye-flip { transform: scaleX(-1); }
+
+/* R40c: the Save buttons under the My sky wheel (the wheel alone, or the whole section, as a picture; js/skysave.js) */
+.mysky .ms-saves { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 0.7rem; margin: -0.4rem 0 1.3rem; }
+.mysky .ms-saves .act-btn { display: inline-flex; align-items: center; gap: 0.45rem; }
+.mysky .ms-saves .ms-ic { width: 1.1rem; height: 1.1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mysky .ms-saves .act-btn:disabled { opacity: 0.6; cursor: progress; }
+.mysky .ms-save-note { flex: 1 1 100%; margin: 0; min-height: 1.3em; text-align: center; }

@@ -766,7 +766,7 @@ var ORN = (function () {
   "use strict";
   var D = window.TCDaily, C = window.TCCist, tools = document.querySelector(".cist-tools"), cosmos = document.querySelector("[data-cosmos]");
   if (!D || !D.clock || !C || !tools || !cosmos || cosmos.hasAttribute("data-soon")) return;
-  var clock = D.clock, ZKEY = "tc_clockmode_zone", DKEY = "tc_clockmode_dim", BKEY = "tc_clockmode_bg";
+  var clock = D.clock, ZKEY = "tc_clockmode_zone", DKEY = "tc_clockmode_dim", BKEY = "tc_clockmode_bg", LKEY = "tc_clockmode_layout";
   var ROOT = document.body.getAttribute("data-root") || "";
   var BGS = [
     { id: "oled", name: "OLED black" },
@@ -786,6 +786,24 @@ var ORN = (function () {
   mode = mode === "utc" || (mode === "analog" && canAnalog) ? mode : "local";
   (function () { var b = store(BKEY); for (var i = 0; i < BGS.length; i++) if (BGS[i].id === b) bg = i; })();
   function zone() { return mode === "utc" ? "utc" : "local"; }
+
+  /* The layout: the dial over the time ("stack") or the dial to the left of the time ("side"). Left alone, a phone held sideways and any short, wide window get
+     "side" and everything else "stack". The Rotate button turns the layout over, which is how a desktop (that cannot be turned like a phone) gets the sideways
+     layout. The choice is remembered together with what the automatic layout was when it was made, so it only applies on a screen like that one: a phone
+     that was turned by hand goes back to its own automatic layout. */
+  var wide = window.matchMedia ? window.matchMedia("(orientation: landscape) and (max-height: 40rem)") : null, pref = null;
+  (function () { var p = (store(LKEY) || "").split(":"); if ((p[0] === "side" || p[0] === "stack") && (p[1] === "side" || p[1] === "stack")) pref = { f: p[0], auto: p[1] }; })();
+  function autoLayout() { return wide && wide.matches ? "side" : "stack"; }
+  function layoutNow() { var a = autoLayout(); return pref && pref.auto === a ? pref.f : a; }
+  function loadSave() {                                                   /* js/skysave.js, only when the Save button is first pressed */
+    if (window.TCSave) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script"); s.src = ROOT + "js/skysave.js";
+      s.onload = function () { if (window.TCSave) resolve(); else reject(new Error("save")); };
+      s.onerror = function () { reject(new Error("load")); };
+      document.head.appendChild(s);
+    });
+  }
 
   /* the button, after "Keep screen on" and its time list, as one line that stays together on a phone */
   var btn = document.createElement("button");
@@ -809,6 +827,8 @@ var ORN = (function () {
       (canAnalog ? '<button type="button" data-cmz="analog">Analog</button>' : "") + '</span>' +
       '<button type="button" class="cm-b" data-cm-dim aria-pressed="false">Dim</button>' +
       '<button type="button" class="cm-b cm-bgb" data-cm-bg><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.2" r="1.6"/><path d="M4 17.5l5-4.6 3.4 3 3-2.6 4.6 4.2"/></svg><span class="cm-bgw">Background:</span> <span data-cm-bgn></span></button>' +
+      '<button type="button" class="cm-b cm-lay" data-cm-lay><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="9" width="10" height="12" rx="1.6"/><path d="M9 5.5h6.5a4 4 0 0 1 4 4V11"/><path d="M17.2 9.2l2.3 2.3 2.3-2.3"/></svg><span class="cm-lw">Rotate</span></button>' +
+      '<button type="button" class="cm-b cm-save" data-cm-save title="Save a picture of this screen"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M8 10.5l4 4 4-4"/><path d="M5 19h14"/></svg><span class="cm-lw">Save</span></button>' +
       (canFull ? '<button type="button" class="cm-b" data-cm-full aria-pressed="false">Full screen</button>' : "") +
       '<button type="button" class="cm-b cm-x" data-cm-close>Close</button></div>' +
       '<div class="cm-body"><div class="cm-dial" data-cm-dial><p class="cm-wait">Loading the celestial clock&hellip;</p></div>' +
@@ -833,6 +853,14 @@ var ORN = (function () {
       if (z) { mode = z.getAttribute("data-cmz"); store(ZKEY, mode); lastLine = ""; Object.keys(slots).forEach(function (k) { slots[k].last = null; }); paintBar(); render(clock.now()); return; }
       if (ev.target.closest("[data-cm-dim]")) { dim = !dim; store(DKEY, dim ? "1" : "0"); paintBar(); return; }
       if (ev.target.closest("[data-cm-bg]")) { bg = (bg + 1) % BGS.length; store(BKEY, BGS[bg].id); paintBg(); return; }
+      var lay = ev.target.closest("[data-cm-lay]");
+      if (lay) {
+        var to = layoutNow() === "side" ? "stack" : "side", a = autoLayout();
+        pref = to === a ? null : { f: to, auto: a }; store(LKEY, pref ? to + ":" + a : null);
+        paintBar(); return;
+      }
+      var sv = ev.target.closest("[data-cm-save]");
+      if (sv) { saveShot(sv); return; }
       if (ev.target.closest("[data-cm-full]")) { toggleFull(); return; }
       if (ev.target.closest("[data-cm-close]")) closeMode();
     });
@@ -848,6 +876,7 @@ var ORN = (function () {
     document.addEventListener("keydown", function (ev) { if (open && ev.key === "Escape" && !fsEl()) closeMode(); });
     ["fullscreenchange", "webkitfullscreenchange"].forEach(function (t) { document.addEventListener(t, paintBar); });
     if (tall) { if (tall.addEventListener) tall.addEventListener("change", paintBg); else if (tall.addListener) tall.addListener(paintBg); }
+    if (wide) { if (wide.addEventListener) wide.addEventListener("change", paintBar); else if (wide.addListener) wide.addListener(paintBar); }
     if (window.TCWake) window.TCWake.onChange(paintNote);
   }
 
@@ -859,6 +888,29 @@ var ORN = (function () {
     Array.prototype.forEach.call(root.querySelectorAll("[data-cmz]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cmz") === mode)); });
     var d = root.querySelector("[data-cm-dim]"); if (d) d.setAttribute("aria-pressed", String(dim));
     var f = root.querySelector("[data-cm-full]"); if (f) f.setAttribute("aria-pressed", String(!!fsEl()));
+    var L = layoutNow(), lb = root.querySelector("[data-cm-lay]");
+    root.setAttribute("data-layout", L);
+    if (lb) {
+      var tip = L === "side" ? "Rotate: put the dial over the time" : "Rotate: put the dial beside the time, like a phone turned on its side";
+      lb.title = tip; lb.setAttribute("aria-label", tip);
+    }
+  }
+  var saving = false;
+  function saveShot(b) {                                                  /* a picture of this screen, with the address of the site as a quiet last line */
+    if (saving) return;
+    saving = true; b.disabled = true;
+    var lw = b.querySelector(".cm-lw"), was = lw ? lw.textContent : "";
+    function flash(text, ok) {
+      if (lw) lw.textContent = text;
+      b.classList.toggle("is-done", ok);
+      setTimeout(function () { if (lw) lw.textContent = was; b.classList.remove("is-done"); }, 2400);
+    }
+    if (lw) lw.textContent = "Saving…";
+    loadSave().then(function () { return window.TCSave.clock(root); }).then(function (name) {
+      flash("Saved", true); if (readEl) readEl.textContent = "Picture saved as " + name;
+    }).catch(function () {
+      flash("Not saved", false); if (readEl) readEl.textContent = "The picture could not be made in this browser.";
+    }).then(function () { saving = false; b.disabled = false; });
   }
   function paintBg() {                                                    /* pure black, or one of the pictures under a dark veil */
     if (!root) return;

@@ -732,30 +732,30 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
   .clockmode { --cm-room: 0rem; }
   .clockmode .astro-stage { width: min(96cqw, calc(100cqh - var(--cm-under))); }
 }
-/* a phone held sideways or any short, wide screen: the dial to the left, the time (or the analog face) to the right */
-@media (max-height: 34rem) and (orientation: landscape) {
-  .cm-body { flex-direction: row; gap: 3vw; }
-  .clockmode { --cm-sign: clamp(2.6rem, 24vh, 4.4rem); --cm-an: min(36vw, 62vh); --cm-room: 6.5rem; }
-  .clockmode .astro-stage { width: min(48vw, calc(100vh - var(--cm-room))); }
-  .cm-time { gap: 1.2vw; }
-  .cm-date { margin-top: 0.2rem; }
-}
+/* Side by side: the dial to the left, the time (or the analog face) to the right. The script sets data-layout="side" on a phone held sideways or any short, wide
+   screen, and also when the Rotate button is pressed, which is how a desktop gets the same layout (a desktop cannot be turned); data-layout="stack" is the dial over the time. */
+.clockmode[data-layout="side"] .cm-body { flex-direction: row; gap: 3vw; }
+.clockmode[data-layout="side"] { --cm-sign: clamp(2.6rem, 24vh, 4.4rem); --cm-an: min(36vw, 62vh); --cm-room: 6.5rem; }
+.clockmode[data-layout="side"] .astro-stage { width: min(48vw, calc(100vh - var(--cm-room))); }
+.clockmode[data-layout="side"] .cm-time { gap: 1.2vw; }
+.clockmode[data-layout="side"] .cm-date { margin-top: 0.2rem; }
+@media (min-height: 34rem) { .clockmode[data-layout="side"] { --cm-sign: clamp(3rem, 22vh, 6.4rem); } }
 @supports (height: 1dvh) {
-  @media (max-height: 34rem) and (orientation: landscape) {
-    .clockmode { --cm-sign: clamp(2.6rem, 24dvh, 4.4rem); --cm-an: min(36vw, 62dvh); }
-    .clockmode .astro-stage { width: min(48vw, calc(100dvh - var(--cm-room))); }
-  }
+  .clockmode[data-layout="side"] { --cm-sign: clamp(2.6rem, 24dvh, 4.4rem); --cm-an: min(36vw, 62dvh); }
+  @media (min-height: 34rem) { .clockmode[data-layout="side"] { --cm-sign: clamp(3rem, 22dvh, 6.4rem); } }
+  .clockmode[data-layout="side"] .astro-stage { width: min(48vw, calc(100dvh - var(--cm-room))); }
 }
 @supports (width: 1cqw) {
-  @media (max-height: 34rem) and (orientation: landscape) {
-    .clockmode .astro-stage { width: min(50cqw, 100cqh); }
-  }
+  .clockmode[data-layout="side"] .astro-stage { width: min(50cqw, 100cqh); }
 }
+.cm-lay .cm-ic, .cm-save .cm-ic { width: 1.1rem; height: 1.1rem; }
+.cm-save.is-done { background: var(--cm-o); color: var(--cm-ink); box-shadow: 0 0 0.8rem var(--cm-glow); }
 @media print { .cm-open, .clockmode { display: none; } }
+@media (orientation: landscape) and (max-height: 34rem) { .cm-lw { display: none; } .cm-bar { gap: 0.4rem; } }   /* a phone held sideways keeps the whole bar on one line: Rotate and Save show only their pictures */
 @media (max-width: 30rem) {
   .cm-bar { gap: 0.4rem; }
   .cm-seg button, .cm-b { padding: 0.5rem 0.62rem; font-size: 0.8rem; min-height: 2.3rem; }
   .cm-b { gap: 0.3rem; }
-  .cm-bgw { display: none; }
+  .cm-bgw, .cm-lw { display: none; }
   .cm-bgb .cm-ic { width: 1rem; height: 1rem; }
 }

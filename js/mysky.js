@@ -288,7 +288,7 @@
       return '<li><svg viewBox="0 0 34 8" width="34" height="8"><path class="msw-ch msw-a-' + a.key + '" d="M2 4H32"/></svg>' + ASPNAME[a.key] + "</li>";
     }).join("") + "</ul>" : "";
 
-    return '<figure class="ms-viz"><svg class="msw" viewBox="-250 -250 500 500" role="img" aria-label="' + esc(label) + '">' + h + "</svg>" +
+    return '<figure class="ms-viz" data-at="' + d.now + '"><svg class="msw" viewBox="-250 -250 500 500" role="img" aria-label="' + esc(label) + '">' + h + "</svg>" +
       '<figcaption class="hint">Outside the ring: the planets as they stand now. Inside: your own ' + (lights.length === 3 ? "Sun, Moon and Rising" : "lights") +
       (lights.some(function (o) { return !o.lt.exact; }) ? " (a dashed outline means only the sign is known, so it sits in the middle of the sign)" : "") +
       ". " + (rs >= 0 ? "The small numbers are your houses, counted sign by sign from your Rising. " : "") +
@@ -301,10 +301,21 @@
     return "Born " + p.date + (p.time ? " at " + p.time : ", time not given") + (nm ? " · " + nm : "");
   }
 
+  /* the two Save buttons (js/skysave.js makes the pictures, loaded when one is pressed): the wheel alone, or the wheel with every word of the section */
+  var SAVE_IC = '<svg class="ms-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M8 10.5l4 4 4-4"/><path d="M5 19h14"/></svg>';
+  function savesRow(hasWheel) {
+    return '<div class="ms-saves" role="group" aria-label="Save as a picture">' +
+      (hasWheel ? '<button type="button" class="act-btn" data-ms-save="ring" title="Save the ring of signs, as it is on the screen now, as a picture">' + SAVE_IC + "<span>Save the wheel</span></button>" : "") +
+      '<button type="button" class="act-btn" data-ms-save="full" title="Save the wheel and everything written below it as one picture">' + SAVE_IC + "<span>Save it all</span></button>" +
+      '<p class="hint ms-save-note" role="status" aria-live="polite"></p></div>';
+  }
+
   function paint(d) {
     var p = d.person, L = d.natal.lights, now = d.now, h = "";
     h += '<p class="hint ms-born">' + esc(bornLine(p)) + " · " + esc(dayLong(now)) + ", " + esc(clock(now)) + ".</p>";
-    try { h += wheel(d); } catch (e) { /* the picture is an extra: the words below stand without it */ }
+    var hasWheel = false;
+    try { h += wheel(d); hasWheel = true; } catch (e) { /* the picture is an extra: the words below stand without it */ }
+    h += savesRow(hasWheel);
 
     /* the Sun and the Moon now */
     var sunLine = d.sunHouse
@@ -452,6 +463,18 @@
       lightUp(li ? li.getAttribute("data-t") : ch ? ch.getAttribute("data-t") : null);
     });
     body.addEventListener("mouseleave", function () { lightUp(null); });
+    body.addEventListener("click", function (ev) {
+      var b = ev.target.closest && ev.target.closest("[data-ms-save]");
+      if (!b) return;
+      var kind = b.getAttribute("data-ms-save");
+      function say(t) { var n = body.querySelector(".ms-save-note"); if (n) n.textContent = t; }
+      function lock(on) { Array.prototype.forEach.call(body.querySelectorAll("[data-ms-save]"), function (x) { x.disabled = on; }); }
+      lock(true); say("Making the picture…");
+      (window.TCSave ? Promise.resolve() : loadScript("js/skysave.js")).then(function () { return window.TCSave.sky(kind, sec); })
+        .then(function () { say("Saved as a picture. The birth date, time and place are not written on it."); })
+        .catch(function () { say("The picture could not be made in this browser."); })
+        .then(function () { lock(false); });
+    });
     top.addEventListener("click", function (ev) {
       if (ev.target.closest("[data-ms-refresh]")) render(false);
     });

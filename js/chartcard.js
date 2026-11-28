@@ -168,5 +168,5 @@
     });
   }
 
-  window.TCCard = { make: make, save: save, draw: draw };
+  window.TCCard = { make: make, save: save, draw: draw, drawMark: drawMark };
 })();
