@@ -397,10 +397,10 @@ var ORN = (function () {
   function mountCosmos() {
     var sec = $("[data-cosmos]");
     if (!sec || sec.hasAttribute("data-soon")) return;
-    var started = false;
+    var started = false, startP = null;
     function go() {
-      if (started) return; started = true;
-      loadLibs()
+      if (started) return startP; started = true;
+      startP = loadLibs()
         .then(function () { return window.TC_LAND ? null : loadScript("data/land.js"); })
         .then(function () { return window.TCAstrolabe ? null : loadScript("js/astrolabe.js"); })
         .then(function () { window.TCAstrolabe.mount($("[data-astro]", sec), clock); })
@@ -409,7 +409,9 @@ var ORN = (function () {
           var m = $("[data-astro]", sec); if (m) m.innerHTML = '<p class="notice">The celestial clock could not load. Reload the page to try again.</p>';
           if (window.console) console.error(e);
         });
+      return startP;
     }
+    window.TCDaily.cosmos = function () { return go() || Promise.resolve(); };      /* Clock mode loads the celestial clock through this */
     if ("IntersectionObserver" in window) {
       var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.disconnect(); go(); } }); }, { rootMargin: "700px 0px" });
       io.observe(sec);
@@ -698,46 +700,29 @@ var ORN = (function () {
   mountMoonCal();
 })();
 
-/* R34: "Keep screen on" next to the clocks (the Screen Wake Lock API). Off at every visit. While it is on, the browser is asked
-   not to put the screen to sleep; the request is given back when the tab is hidden and asked for again when it is shown, and it ends
-   at the time chosen or when the page is left. If the browser refuses (battery saver) or has no such feature, the page says so plainly. */
+/* R34: "Keep screen on" next to the clocks (the Screen Wake Lock API, through window.TCWake from js/theme.js, which is also what the icon in the
+   top menu uses, so the two always agree). Off at every visit unless the menu icon was left on. While it is on, the browser is asked not to put
+   the screen to sleep; the request is given back when the tab is hidden and asked for again when it is shown, and it ends at the time chosen or
+   when the page is left. If the browser refuses (battery saver) or has no such feature, the page says so plainly. */
 (function () {
   "use strict";
   var btn = document.querySelector("[data-awake]");
   if (!btn) return;
   var sel = document.querySelector("[data-awake-for]"), msg = document.querySelector("[data-awake-msg]");
-  var lock = null, want = false, until = 0, timer = 0;
-  function noop() {}
+  var want = false, until = 0, timer = 0;
+  function W() { return window.TCWake; }
   function say(t) { if (msg) msg.textContent = t; }
   function clock(ts) { try { return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
-  function paint() { btn.setAttribute("aria-pressed", want ? "true" : "false"); }
+  function paint() { btn.setAttribute("aria-pressed", W() && W().active() ? "true" : "false"); }
   function onText() {
     return until ? "The screen will stay on until " + clock(until) + ", or until you leave this page." : "The screen will stay on while this page is open.";
   }
+  function stop() { want = false; until = 0; clearTimeout(timer); }
   function refused() {
-    want = false; until = 0; clearTimeout(timer); lock = null; paint();
+    stop(); if (W()) W().off("rotao"); paint();
     say("The browser would not keep the screen on. Battery saver and low power mode often refuse; it may work once they are off.");
   }
-  function acquire() {
-    if (!want || lock || document.visibilityState !== "visible") return Promise.resolve();
-    return navigator.wakeLock.request("screen").then(function (s) {
-      if (!want) { s.release().catch(noop); return; }
-      lock = s;
-      s.addEventListener("release", function () {
-        if (lock !== s) return;
-        lock = null;
-        if (want && document.visibilityState === "visible") { want = false; until = 0; clearTimeout(timer); paint(); say("The browser let the screen sleep again, which it does in battery saver. Tap to ask once more."); }
-      });
-      say(onText());
-    });
-  }
-  function off(text) {
-    want = false; until = 0; clearTimeout(timer);
-    var l = lock; lock = null;
-    if (l) l.release().catch(noop);
-    paint(); say(text || "");
-  }
-  function expire() { if (want && until && Date.now() >= until - 1000) off("The time you set is up. The screen may sleep again."); }
+  function expire() { if (want && until && Date.now() >= until - 1000) { stop(); W().off("rotao"); paint(); say("The time you set is up. The screen may sleep again."); } }
   function arm() {
     var mins = parseInt(sel && sel.value, 10) || 0;
     until = mins ? Date.now() + mins * 60000 : 0;
@@ -745,19 +730,233 @@ var ORN = (function () {
     if (mins) timer = setTimeout(expire, mins * 60000 + 500);
   }
   btn.addEventListener("click", function () {
-    if (want) { off("The screen may sleep again."); return; }
-    if (!(navigator.wakeLock && navigator.wakeLock.request)) {
+    var w = W();
+    if (!(w && w.supported())) {
       say("This browser cannot keep the screen on from a web page. It needs a recent Chrome, Edge, Firefox or Safari, on a secure (https) page.");
       return;
     }
+    if (w.active()) { stop(); w.offAll(); paint(); say("The screen may sleep again."); return; }
     want = true; arm(); paint();
-    acquire().catch(refused);
+    w.on("rotao").then(function (ok) { if (ok) say(onText()); else if (want) refused(); });
   });
   if (sel) sel.addEventListener("change", function () { if (want) { arm(); say(onText()); } });
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState !== "visible" || !want) return;
-    if (until && Date.now() >= until) { expire(); return; }
-    acquire().catch(refused);
-  });
-  window.addEventListener("pagehide", function () { if (want) off(""); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && want && until && Date.now() >= until) expire(); });
+  function hook() {
+    var w = W(); if (!w) return;
+    w.onChange(function (st) {
+      if (want && !w.has("rotao")) stop();                                          /* put out from the menu icon */
+      if (want && st.lost) { stop(); w.off("rotao"); say("The browser let the screen sleep again, which it does in battery saver. Tap to ask once more."); }
+      paint();
+      if (!want && st.on && w.has("menu")) say("The screen is being kept on from the icon at the top of the page.");
+      else if (!want && !st.on && /icon at the top/.test(msg ? msg.textContent : "")) say("");
+    });
+    paint();
+    if (w.active() && w.has("menu")) say("The screen is being kept on from the icon at the top of the page.");
+  }
+  if (window.TCWake) hook(); else window.addEventListener("load", hook);
+})();
+
+/* R38/R39: Clock mode. One full-screen, dark clock like a desk or bedside clock: the celestial clock (the same live instrument as the page, lifted into
+   the overlay and put back on close) with the time under it, and the screen kept on while it is open (window.TCWake). Under the dial there are
+   three choices, as on the page: My clock and UTC show the Cistercian time on one line (hours, minutes, seconds); Analog shows the analog face
+   (the Buddha one) on this device's clock. The dial itself always keeps UTC. The ground is pure black (OLED) by default, and the Background button
+   steps through the pictures listed in BGS below. Choices are remembered on this device. Nothing is sent anywhere.
+   To add a background: put the picture in img/ (or daily/img/) and add one line to BGS; nothing else needs to change. */
+(function () {
+  "use strict";
+  var D = window.TCDaily, C = window.TCCist, tools = document.querySelector(".cist-tools"), cosmos = document.querySelector("[data-cosmos]");
+  if (!D || !D.clock || !C || !tools || !cosmos || cosmos.hasAttribute("data-soon")) return;
+  var clock = D.clock, ZKEY = "tc_clockmode_zone", DKEY = "tc_clockmode_dim", BKEY = "tc_clockmode_bg";
+  var ROOT = document.body.getAttribute("data-root") || "";
+  var BGS = [
+    { id: "oled", name: "OLED black" },
+    { id: "lotus", name: "Blue lotus", img: "daily/img/time-serenity.jpg", pos: "50% 50%", shade: 0.42 },
+    { id: "blossom", name: "Blossom branch", img: "img/peaceful-desktop.jpg", tall: "img/peaceful-mobile.jpg", pos: "50% 50%", tallPos: "72% 30%", shade: 0.5 }
+  ];
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private mode */ } return null; }
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+
+  var faceSrc = document.querySelector("[data-analog]"), canAnalog = !!faceSrc;
+  var open = false, root = null, dial = null, noteEl = null, dateEl = null, readEl = null, timeEl = null, anEl = null, stage = null, home = null, prevFocus = null, lastMin = -1;
+  var hands = {}, tall = window.matchMedia ? window.matchMedia("(max-aspect-ratio: 1/1)") : null;
+  var mode = store(ZKEY), dim = store(DKEY) === "1", slots = {}, lastLine = "", bg = 0;
+  mode = mode === "utc" || (mode === "analog" && canAnalog) ? mode : "local";
+  (function () { var b = store(BKEY); for (var i = 0; i < BGS.length; i++) if (BGS[i].id === b) bg = i; })();
+  function zone() { return mode === "utc" ? "utc" : "local"; }
+
+  /* the button, after "Keep screen on" and its time list, as one line that stays together on a phone */
+  var btn = document.createElement("button");
+  btn.type = "button"; btn.className = "cm-open";
+  btn.title = "A full-screen dark clock: the celestial clock with the time under it, and the screen kept on";
+  btn.innerHTML = '<svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.6 2.2"/></svg><span>Clock mode</span>';
+  var awake = tools.querySelector(".awake");
+  if (awake && awake.parentNode === tools) {
+    var line = document.createElement("span"); line.className = "awake-line";
+    tools.insertBefore(line, awake); line.appendChild(awake); line.appendChild(btn);
+  } else tools.appendChild(btn);
+
+  function build() {
+    root = document.createElement("div");
+    root.className = "clockmode"; root.hidden = true;
+    root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "Clock mode: the celestial clock and the time");
+    var canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+    root.innerHTML =
+      '<div class="cm-bar">' +
+      '<span class="cm-seg" role="group" aria-label="The time under the celestial clock"><button type="button" data-cmz="local">My clock</button><button type="button" data-cmz="utc">UTC</button>' +
+      (canAnalog ? '<button type="button" data-cmz="analog">Analog</button>' : "") + '</span>' +
+      '<button type="button" class="cm-b" data-cm-dim aria-pressed="false">Dim</button>' +
+      '<button type="button" class="cm-b cm-bgb" data-cm-bg><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.2" r="1.6"/><path d="M4 17.5l5-4.6 3.4 3 3-2.6 4.6 4.2"/></svg><span class="cm-bgw">Background:</span> <span data-cm-bgn></span></button>' +
+      (canFull ? '<button type="button" class="cm-b" data-cm-full aria-pressed="false">Full screen</button>' : "") +
+      '<button type="button" class="cm-b cm-x" data-cm-close>Close</button></div>' +
+      '<div class="cm-body"><div class="cm-dial" data-cm-dial><p class="cm-wait">Loading the celestial clock&hellip;</p></div>' +
+      '<div class="cm-under"><div class="cm-time" data-cm-time>' +
+      '<figure class="cm-slot" data-g="h"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure><span class="cm-sep" aria-hidden="true"></span>' +
+      '<figure class="cm-slot" data-g="m"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure><span class="cm-sep" aria-hidden="true"></span>' +
+      '<figure class="cm-slot" data-g="s"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure></div>' +
+      '<div class="cm-analog" data-cm-analog hidden></div></div></div>' +
+      '<p class="cm-date" data-cm-date></p><p class="cm-note" data-cm-note></p><p class="sr" data-cm-read role="status"></p>';
+    document.body.appendChild(root);
+    dial = root.querySelector("[data-cm-dial]"); noteEl = root.querySelector("[data-cm-note]"); dateEl = root.querySelector("[data-cm-date]"); readEl = root.querySelector("[data-cm-read]");
+    timeEl = root.querySelector("[data-cm-time]"); anEl = root.querySelector("[data-cm-analog]");
+    Array.prototype.forEach.call(root.querySelectorAll(".cm-slot"), function (el) { slots[el.getAttribute("data-g")] = { el: el, last: null }; });
+    if (canAnalog) {                                                       /* the page's own analog face, copied, with its own hands */
+      var face = faceSrc.firstElementChild ? faceSrc.firstElementChild.cloneNode(true) : null;
+      if (face) { anEl.appendChild(face); Array.prototype.forEach.call(anEl.querySelectorAll("[data-an]"), function (g) { hands[g.getAttribute("data-an")] = g; }); }
+    }
+    paintBar(); paintBg();
+
+    root.addEventListener("click", function (ev) {
+      var z = ev.target.closest("[data-cmz]");
+      if (z) { mode = z.getAttribute("data-cmz"); store(ZKEY, mode); lastLine = ""; Object.keys(slots).forEach(function (k) { slots[k].last = null; }); paintBar(); render(clock.now()); return; }
+      if (ev.target.closest("[data-cm-dim]")) { dim = !dim; store(DKEY, dim ? "1" : "0"); paintBar(); return; }
+      if (ev.target.closest("[data-cm-bg]")) { bg = (bg + 1) % BGS.length; store(BKEY, BGS[bg].id); paintBg(); return; }
+      if (ev.target.closest("[data-cm-full]")) { toggleFull(); return; }
+      if (ev.target.closest("[data-cm-close]")) closeMode();
+    });
+    root.addEventListener("keydown", function (ev) {                      /* keep Tab inside the overlay */
+      if (ev.key !== "Tab") return;
+      var f = Array.prototype.filter.call(root.querySelectorAll("button"), function (b) { return !b.disabled && b.offsetParent !== null; });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    });
+    clock.on(function (ms) { render(ms); });
+    document.addEventListener("keydown", function (ev) { if (open && ev.key === "Escape" && !fsEl()) closeMode(); });
+    ["fullscreenchange", "webkitfullscreenchange"].forEach(function (t) { document.addEventListener(t, paintBar); });
+    if (tall) { if (tall.addEventListener) tall.addEventListener("change", paintBg); else if (tall.addListener) tall.addListener(paintBg); }
+    if (window.TCWake) window.TCWake.onChange(paintNote);
+  }
+
+  function paintBar() {
+    if (!root) return;
+    root.classList.toggle("is-dim", dim);
+    root.setAttribute("data-mode", mode);
+    timeEl.hidden = mode === "analog"; anEl.hidden = mode !== "analog";
+    Array.prototype.forEach.call(root.querySelectorAll("[data-cmz]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cmz") === mode)); });
+    var d = root.querySelector("[data-cm-dim]"); if (d) d.setAttribute("aria-pressed", String(dim));
+    var f = root.querySelector("[data-cm-full]"); if (f) f.setAttribute("aria-pressed", String(!!fsEl()));
+  }
+  function paintBg() {                                                    /* pure black, or one of the pictures under a dark veil */
+    if (!root) return;
+    var b = BGS[bg], s = root.style, name = root.querySelector("[data-cm-bgn]"), bt = root.querySelector("[data-cm-bg]");
+    root.setAttribute("data-bg", b.id);
+    if (b.img) {
+      var useTall = !!(b.tall && tall && tall.matches), v = "rgba(0,0,0," + (b.shade == null ? 0.5 : b.shade) + ")";
+      s.backgroundImage = "linear-gradient(" + v + "," + v + "), url(" + JSON.stringify(ROOT + (useTall ? b.tall : b.img)) + ")";
+      s.backgroundSize = "cover"; s.backgroundPosition = useTall && b.tallPos ? b.tallPos : (b.pos || "50% 50%"); s.backgroundRepeat = "no-repeat";
+    } else { s.backgroundImage = ""; s.backgroundSize = ""; s.backgroundPosition = ""; s.backgroundRepeat = ""; }
+    if (name) name.textContent = b.name;
+    if (bt) { var nx = BGS[(bg + 1) % BGS.length].name; bt.title = "Background: " + b.name + ". Press for " + nx; bt.setAttribute("aria-label", "Background: " + b.name + ". Press for " + nx); }
+  }
+  function paintNote() {
+    if (!noteEl) return;
+    var w = window.TCWake;
+    if (!open) { noteEl.textContent = ""; return; }
+    if (!w || !w.supported()) noteEl.textContent = "This browser cannot keep the screen on from a web page, so it may go to sleep.";
+    else if (w.has("clock") && !w.state().holding) noteEl.textContent = w.state().refused ? "The browser would not keep the screen on (battery saver?). The clock keeps running." : "";
+    else noteEl.textContent = "";
+  }
+  function toggleFull() {
+    try {
+      if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      var f = root.requestFullscreen || root.webkitRequestFullscreen, r = f && f.call(root);
+      if (r && r.catch) r.catch(function () { /* refused: the overlay already fills the window */ });
+    } catch (e) { /* no full screen here */ }
+  }
+
+  function parts(ms) {
+    var d = new Date(ms);
+    if (zone() === "utc") return { h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds(), D: d.getUTCDate(), M: d.getUTCMonth(), Y: d.getUTCFullYear(), w: d.getUTCDay() };
+    return { h: d.getHours(), mi: d.getMinutes(), s: d.getSeconds(), D: d.getDate(), M: d.getMonth(), Y: d.getFullYear(), w: d.getDay() };
+  }
+  function put(name, n) {
+    var s = slots[name]; if (!s || s.last === n) return;
+    s.last = n;
+    s.el.querySelector(".cm-sign").innerHTML = C.svg(n, { compact: true, label: name === "h" ? "hours " + n : name === "m" ? "minutes " + n : "seconds " + n });
+    s.el.querySelector(".cm-num").textContent = two(n);
+  }
+  function zoneName() {
+    if (zone() === "utc") return "UTC";
+    try { return "Your clock, " + Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return "Your clock"; }
+  }
+  function render(ms) {
+    if (!open) return;
+    var p = parts(ms);
+    if (mode === "analog") {
+      if (hands.h) {
+        var sf = p.s + (((ms % 1000) + 1000) % 1000) / 1000;
+        hands.h.setAttribute("transform", "rotate(" + (((p.h % 12) + (p.mi + sf / 60) / 60) * 30).toFixed(2) + ")");
+        hands.m.setAttribute("transform", "rotate(" + ((p.mi + sf / 60) * 6).toFixed(2) + ")");
+        hands.s.setAttribute("transform", "rotate(" + (sf * 6).toFixed(2) + ")");
+      }
+    } else { put("h", p.h); put("m", p.mi); put("s", p.s); }
+    var line = DAYS[p.w] + " " + p.D + " " + MONTHS[p.M] + " " + p.Y + " · " + zoneName() + (zone() === "local" ? " · the dial keeps UTC" : "");
+    if (line !== lastLine) { lastLine = line; dateEl.textContent = line; }
+    var min = Math.floor(ms / 60000);
+    if (min !== lastMin) { lastMin = min; readEl.textContent = two(p.h) + ":" + two(p.mi) + " " + zoneName(); }
+  }
+
+  function place() {                                                     /* lift the live celestial clock into the overlay */
+    if (!open) return;
+    var st = cosmos.querySelector("[data-stage]") || (stage && stage.isConnected ? stage : null);
+    if (!st) { dial.innerHTML = '<p class="cm-wait">The celestial clock could not load. Close this and try again.</p>'; return; }
+    if (st.parentNode === dial) return;
+    stage = st; home = document.createComment("clock mode"); st.parentNode.insertBefore(home, st);
+    dial.textContent = ""; dial.appendChild(st);
+    clock.kick();
+  }
+
+  function openMode() {
+    if (open) return;
+    if (!root) build();
+    prevFocus = document.activeElement;
+    open = true; lastMin = -1; lastLine = ""; Object.keys(slots).forEach(function (k) { slots[k].last = null; });
+    root.hidden = false; document.documentElement.classList.add("cm-lock");
+    clock.live();                                                        /* a clock shows the real time, not a simulated one */
+    if (window.TCWake) window.TCWake.on("clock").then(paintNote);
+    paintNote(); paintBar(); paintBg();
+    try { var f = root.requestFullscreen || root.webkitRequestFullscreen, r = f && f.call(root); if (r && r.catch) r.catch(function () { /* the overlay already fills the window */ }); } catch (e) { /* no full screen here */ }
+    var ready = D.cosmos ? D.cosmos() : Promise.resolve();
+    ready.then(place, place);
+    render(clock.now());
+    var x = root.querySelector("[data-cm-close]"); if (x) x.focus();
+  }
+  function closeMode() {
+    if (!open) return;
+    open = false;
+    if (stage && home && home.parentNode) { home.parentNode.replaceChild(stage, home); }
+    home = null; stage = null;
+    root.hidden = true; document.documentElement.classList.remove("cm-lock");
+    if (window.TCWake) window.TCWake.off("clock");
+    try { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ }
+    paintNote();
+    if (prevFocus && prevFocus.focus) prevFocus.focus();
+  }
+
+  btn.addEventListener("click", openMode);
+  if (/#clock\b/.test(location.hash)) setTimeout(openMode, 400);
 })();

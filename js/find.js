@@ -276,6 +276,7 @@
     el.found.querySelectorAll(".chips button").forEach(function (b) {
       b.setAttribute("aria-pressed", chosen[b.getAttribute("data-light")] === b.getAttribute("data-sign") ? "true" : "false");
     });
+    pushMySky();
   }
 
   function actStatus(t) { var s = el.found.querySelector("[data-act-status]"); if (s) s.textContent = t; }
@@ -378,6 +379,23 @@
       else skyApi = S.mount(app, { mode: "chart", input: input });
     }).catch(function () { /* the chart wheel is an extra; the three signs above already work */ });
   }
+
+  /* ---------- My sky today (js/mysky.js): today's sky over the chart just found, or over a saved person ---------- */
+  var mySky = null;
+  function pushMySky() {
+    if (mySky && calc) mySky.setChart(personFromCalc(nameField.trim()));
+  }
+  (function loadMySky() {
+    var s = document.createElement("script");
+    s.src = TC.ROOT + "js/mysky.js";
+    s.onload = function () {
+      if (!window.TCMySky) return;
+      mySky = window.TCMySky.mount({ before: form });
+      pushMySky();
+    };
+    s.onerror = function () { /* an extra: the finder works without it */ };
+    document.head.appendChild(s);
+  })();
 
   form.addEventListener("submit", function (ev) { ev.preventDefault(); run(); });
 })();

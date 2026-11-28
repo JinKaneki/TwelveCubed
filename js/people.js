@@ -133,5 +133,9 @@
     if (readAll().length) details.open = true;
   }
 
-  window.TCPeople = { mount: mount, add: add, count: function () { return readAll().length; } };
+  window.TCPeople = {
+    mount: mount, add: add, count: function () { return readAll().length; },
+    list: readAll,                                            /* the saved people (used by My sky today) */
+    onChange: function (f) { if (typeof f === "function") listeners.push(f); }
+  };
 })();

@@ -1360,3 +1360,148 @@ html { scroll-padding-top: 5rem; }
 .yz-values { margin: 1.6rem auto; max-width: 30rem; }
 .yz-values img { display: block; width: 100%; height: auto; border-radius: 0.8rem; box-shadow: 0 0 0 1px var(--rule-strong), var(--shadow); background: #f7f6f2; }
 .yz-values figcaption { margin-top: 0.6rem; font-size: 0.88rem; color: var(--paper-dim); text-align: center; }
+
+/* R37: My sky today (js/mysky.js) on the chart finder page, and the Ba bird on About */
+.mysky { max-width: 46rem; margin-top: 1.4rem; border: 1px solid var(--rule-strong); border-radius: 0.5rem; padding: 0.9rem 1.1rem 1.1rem; }
+.mysky h2 { margin: 0 0 0.3rem; font: 400 1.55rem/1.3 var(--display); }
+.mysky .ms-lede { margin: 0 0 0.5rem; color: var(--paper-dim); }
+.mysky .ms-who { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1rem; margin: 0.3rem 0 0.9rem; }
+.mysky .ms-who label { display: grid; gap: 0.25rem; font-size: 0.95rem; color: var(--paper-dim); }
+.mysky .ms-who select { min-height: 2.6rem; min-width: 12rem; max-width: 100%; padding: 0.4rem 0.6rem; font: 400 1rem/1.3 var(--text); color: var(--paper);
+  background: var(--ground-deep); border: 1px solid var(--rule-strong); border-radius: 0.3rem; }
+.mysky .ms-one { margin: 0; align-self: center; }
+.mysky .ms-born { margin: 0 0 0.8rem; }
+.mysky .ms-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.8rem; }
+.mysky .ms-card { padding: 0.7rem 0.9rem; background: var(--wash-faint); border: 1px solid var(--rule); border-radius: 0.4rem; }
+.mysky .ms-card h3 { margin: 0; font: italic 400 1.1rem/1.3 var(--display); color: var(--paper-dim); }
+.mysky .ms-big { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: 0.2rem 0 0.35rem; font: 400 1.6rem/1.3 var(--display); }
+.mysky .ms-big .gl { width: 1.5rem; height: 1.5rem; }
+.mysky .ms-line { margin: 0.25rem 0 0; font-size: 1rem; line-height: 1.5; }
+.mysky .ms-h3 { margin: 1.4rem 0 0.4rem; padding-top: 0.9rem; border-top: 1px solid var(--rule); font: italic 400 1.2rem/1.3 var(--display); color: var(--paper-dim); }
+.mysky .ms-rel, .mysky .ms-touch { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.mysky .ms-rel li { display: flex; align-items: flex-start; gap: 0.6rem; line-height: 1.5; }
+.mysky .ms-rel .gl { flex: none; width: 1.3rem; height: 1.3rem; margin-top: 0.15rem; }
+.mysky .ms-touch li { padding-left: 0.9rem; border-left: 3px solid var(--rota); }
+.mysky .ms-t { margin: 0; font-size: 1.1rem; }
+.mysky .ms-asp { font-variant: small-caps; letter-spacing: 0.06em; color: var(--rota-ink); }
+.mysky .ms-s { margin: 0.2rem 0 0; line-height: 1.5; }
+.mysky .ms-m { margin: 0.2rem 0 0; font-size: 0.88rem; }
+.mysky .ms-quiet { margin: 0; }
+.mysky .ms-miss { margin: 0.8rem 0 0; }
+.mysky[aria-busy="true"] .ms-body, .mysky .ms-body[aria-busy="true"] { opacity: 0.55; }
+@media (max-width: 34rem) { .mysky { padding: 0.8rem 0.85rem 1rem; } .mysky .ms-who select { min-width: 0; width: 100%; } .mysky .ms-who label { flex: 1 1 100%; } }
+
+.about-page .about-ba { max-width: 31rem; margin-top: 1.8rem; margin-bottom: 1.2rem; }
+.about-page .about-ba img { border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 14px rgba(255, 170, 40, 0.3)); }
+:root[data-theme="light"] .about-page .about-ba img { filter: drop-shadow(0 8px 14px rgba(8, 16, 74, 0.2)); }
+@media (max-width: 34rem) { .about-page .about-ba { max-width: min(24rem, 100%); } }
+
+/* ---- R38: the Egyptian pictures (his own drawings, unchanged) on a warm paper plaque, so the white and the dark blue in them read on the dark ground ----
+   Shu and Nut and Leo with the Sphinx on the About page, the Aten before the closing quote, and Capa, Ra and the Feather of Ma'at after the Ba (the scribe and the Ancient Egypt picture live in the Cabinet of Wonders) */
+.egy { margin: 2rem auto; padding: clamp(0.6rem, 2.4vw, 1.4rem) clamp(0.7rem, 3vw, 1.8rem); background: #fff4dc; border-radius: 1rem;
+  box-shadow: 0 0 0 1px rgba(255, 166, 38, 0.38), 0 0 40px rgba(255, 150, 40, 0.2); }
+.egy img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+:root[data-theme="light"] .egy { background: #fff7e6; box-shadow: 0 0 0 1px rgba(8, 16, 74, 0.16), 0 8px 26px rgba(8, 16, 74, 0.1); }
+.about-page .egy-shu { max-width: 34rem; }
+.about-page .egy-aten { max-width: 40rem; }
+.about-page .egy-capa { max-width: 34rem; background: #fff; }
+:root[data-theme="light"] .egy-capa { background: #fff; }
+.about-page .egy-ra { max-width: 44rem; }
+.about-page .egy-pair { max-width: 44rem; display: flex; align-items: flex-end; justify-content: center; gap: 0; }
+.egy-pair img { width: 49.5%; }
+/* phone: the two animals stack, Leo to the left and the Sphinx to the right, so they still face each other across the plaque */
+@media (max-width: 34rem) {
+  .about-page .egy-pair { display: block; }
+  .egy-pair img { width: 84%; margin: 0; }
+  .egy-pair .egy-leo { margin-right: auto; }
+  .egy-pair .egy-sphinx { margin-left: auto; margin-top: 0.4rem; }
+  .egy { border-radius: 0.7rem; margin: 1.5rem auto; }
+}
+
+/* ---- R38: the My sky today picture (ring of signs, today's planets outside, your lights inside, a line for each touch) ---- */
+.ms-viz { margin: 1.1rem auto 1.4rem; max-width: 33rem; text-align: center; }
+.ms-viz figcaption { margin: 0.5rem auto 0; max-width: 31rem; font-size: 0.88rem; }
+.msw { display: block; width: 100%; height: auto; overflow: visible; color: var(--paper);
+  --w-sun: #fe7d00; --w-moon: #fccf4b; --w-mercury: #a77aff; --w-venus: #f971c8; --w-mars: #ff4d62; --w-jupiter: #2fd6d8; --w-saturn: #ff6b5b; --w-uranus: #ff7a66; --w-neptune: #36c9c2; --w-pluto: #ff4d62;
+  --w-conj: var(--rota); --w-sext: #56c8ee; --w-sq: #ff5d73; --w-tri: #5fd38d; --w-opp: #ffb02e; }
+:root[data-theme="light"] .msw { --w-sun: #d96a00; --w-moon: #b88a00; --w-mercury: #7c28f7; --w-venus: #c43a97; --w-mars: #d4112a; --w-jupiter: #0a8f91; --w-saturn: #c63a2c; --w-uranus: #840100; --w-neptune: #0e6866; --w-pluto: #b8132a;
+  --w-sext: #127fa8; --w-sq: #c8213a; --w-tri: #178a4a; --w-opp: #b86a00; }
+.msw-sec { stroke: var(--rule-strong); stroke-width: 1; }
+.msw-sec.msw-fire { fill: var(--fire); fill-opacity: 0.13; } .msw-sec.msw-earth { fill: var(--earth); fill-opacity: 0.13; }
+.msw-sec.msw-air { fill: var(--air); fill-opacity: 0.13; }  .msw-sec.msw-water { fill: var(--water); fill-opacity: 0.13; }
+.msw-sg { fill: currentColor; }
+.msw-sg.msw-fire { color: var(--fire); } .msw-sg.msw-earth { color: var(--earth); } .msw-sg.msw-air { color: var(--air); } .msw-sg.msw-water { color: var(--water); }
+.msw-edge { fill: none; stroke: var(--rule-strong); stroke-width: 1.4; }
+.msw-hn { font: 600 11px/1 var(--display, serif); fill: var(--paper-dim); opacity: 0.85; }
+.msw-lead { fill: none; stroke: var(--paper-dim); stroke-width: 1; opacity: 0.75; }
+.msw-lead.msw-nl { stroke: var(--rota); opacity: 0.9; }
+.msw-p { color: var(--paper); }
+.msw-p-sun { color: var(--w-sun); } .msw-p-moon { color: var(--w-moon); } .msw-p-mercury { color: var(--w-mercury); } .msw-p-venus { color: var(--w-venus); }
+.msw-p-mars { color: var(--w-mars); } .msw-p-jupiter { color: var(--w-jupiter); } .msw-p-saturn { color: var(--w-saturn); } .msw-p-uranus { color: var(--w-uranus); }
+.msw-p-neptune { color: var(--w-neptune); } .msw-p-pluto { color: var(--w-pluto); }
+.msw-halo { fill: none; stroke: var(--rota); stroke-width: 1.6; }
+.msw-rx { font: italic 700 9px/1 serif; fill: currentColor; }
+.msw-letter { font: 700 14px/1 var(--display, serif); fill: currentColor; }
+.msw-badge { fill: var(--ground-deep); stroke: var(--rota); stroke-width: 1.6; }
+.msw-n.guess .msw-badge { stroke-dasharray: 3 3; }
+.msw-n.hit .msw-badge { stroke-width: 2.6; }
+.msw-n-sun { color: var(--w-sun); } .msw-n-moon { color: var(--w-moon); } .msw-n-rising { color: var(--paper); }
+.msw-ac { font: 700 11px/1 var(--display, serif); fill: currentColor; letter-spacing: 0.04em; }
+.msw-ch { fill: none; stroke-linecap: round; opacity: 0.92; }
+.msw-a-conjunction { stroke: var(--w-conj); } .msw-a-sextile { stroke: var(--w-sext); stroke-dasharray: 1 5; }
+.msw-a-square { stroke: var(--w-sq); stroke-dasharray: 8 5; } .msw-a-trine { stroke: var(--w-tri); }
+.msw-a-opposition { stroke: var(--w-opp); stroke-dasharray: 15 5 2 5; }
+.msw-ch.dim { opacity: 0.12; } .msw-ch.on { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
+.msw-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.82rem; color: var(--paper-dim); }
+.msw-key li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.msw-key .msw-ch { stroke-width: 2.4px; }
+.ms-touch li { cursor: default; }
+.ms-touch li.on { background: var(--wash); }
+
+/* ---- R38/R39: "keep the screen on", the eye of the RoTao page, to the left of Light/Dark (added by js/theme.js on every page).
+   Unlit outline when off, the page's glowing orange when on. No slash. ---- */
+.wake-toggle { display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--paper-dim); background: transparent;
+  border: 1px solid var(--rule-strong); border-radius: 999px; padding: 0.42rem 0.55rem; cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, transform .12s ease; }
+.wake-toggle:hover { color: var(--paper); border-color: var(--paper); background: var(--wash-faint); }
+.wake-toggle:active { transform: scale(0.96); }
+.wake-toggle:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; }
+.wk-icon { width: 1.1rem; height: 1.1rem; display: block; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.wake-toggle[aria-pressed="true"] { color: var(--on-rota, #1b1004); background: var(--rota, #ffa31a); border-color: var(--rota, #ffa31a); box-shadow: 0 0 0.9rem var(--rota-glow); }
+.wake-toggle[aria-pressed="true"]:hover { filter: brightness(1.08); }
+.wake-toggle[aria-pressed="true"] .wk-icon .pupil { fill: currentColor; }
+.wake-toggle.is-wait { color: var(--rota); background: transparent; border-color: var(--rota); box-shadow: none; animation: wk-pulse 1.8s ease-in-out infinite; }
+.wake-toggle.is-wait .wk-icon .pupil { fill: currentColor; }
+@keyframes wk-pulse { 50% { box-shadow: 0 0 0.9rem var(--rota-glow); } }
+@media (prefers-reduced-motion: reduce) { .wake-toggle.is-wait { animation: none; } }
+.wake-toast { position: fixed; left: 50%; bottom: 1.2rem; z-index: 60; transform: translate(-50%, 1rem); max-width: min(30rem, calc(100vw - 2rem)); padding: 0.7rem 1.1rem;
+  border-radius: 0.8rem; background: var(--ground-deep); color: var(--paper); border: 1px solid var(--rule-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  font-size: 0.92rem; line-height: 1.4; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
+.wake-toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media print { .wake-toggle, .wake-toast { display: none; } }
+
+/* ---- R39: Ma'at on the About page (the feather on one side, the name in lapis lazuli beside it, then the short text and the line) ---- */
+.about-page .maat { --lapis: #6b8cff; max-width: 38rem; margin: 2.4rem auto 0; text-align: center; }
+:root[data-theme="light"] .about-page .maat { --lapis: #1d46b8; }
+.maat-head { display: flex; align-items: center; justify-content: center; gap: clamp(0.9rem, 3.4vw, 1.8rem); }
+.maat-feather { display: block; flex: none; width: auto; height: clamp(7.5rem, 24vw, 10.5rem); filter: drop-shadow(0 0 10px rgba(255, 170, 40, 0.38)); }
+:root[data-theme="light"] .maat-feather { filter: drop-shadow(0 4px 8px rgba(8, 16, 74, 0.25)); }
+.about-page .maat-head h3 { margin: 0; text-align: left; text-transform: none; font-weight: 600; letter-spacing: 0.02em; font-size: clamp(2.8rem, 10vw, 4.4rem); line-height: 1; color: var(--lapis); text-shadow: 0 0 26px rgba(80, 120, 255, 0.35); }
+:root[data-theme="light"] .about-page .maat-head h3 { text-shadow: none; }
+.about-page .maat-text { margin: 1.3rem auto 0; max-width: 34rem; line-height: 1.7; color: var(--paper); }
+.about-page .maat-quote { margin: 1.5rem auto 0; font-style: italic; font-size: clamp(1.25rem, 3.8vw, 1.65rem); line-height: 1.35; color: var(--lapis); }
+.about-page .maat-quote::before, .about-page .maat-quote::after { content: ""; display: block; width: 3.2rem; height: 1px; margin: 0.8rem auto; background: var(--rule-strong); }
+
+/* ---- R39: the big Eye of Horus on the home page, after "The sky, now": the white of the picture is clear, so it rests on the page.
+   The night plate gets a lighter lapis blue (the original dark blue would sink into the ground); the light plate gets the original. ---- */
+.horus { width: min(40rem, calc(100% - 2 * var(--gutter, 1.2rem))); margin: clamp(2.5rem, 7vw, 5rem) auto clamp(1.5rem, 4vw, 3rem); }
+.horus img { display: block; width: 100%; height: auto; }
+.horus .horus-night { filter: drop-shadow(0 0 22px rgba(98, 130, 255, 0.34)); }
+.horus .horus-day { display: none; }
+:root[data-theme="light"] .horus .horus-night { display: none; }
+:root[data-theme="light"] .horus .horus-day { display: block; filter: drop-shadow(0 6px 14px rgba(8, 16, 74, 0.16)); }
+
+/* ---- R39: Cabinet pictures drawn in dark lines on a clear ground sit on the warm paper, like the Egyptian pictures on About ---- */
+.gem-paper, :root[data-theme="light"] .gem-paper { background: #fff4dc; }
+.gem-paper img { mix-blend-mode: multiply; }
+.gem-big.gem-paper { padding: clamp(0.6rem, 2.4vw, 1.3rem); }
