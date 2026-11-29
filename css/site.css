@@ -1147,13 +1147,13 @@ html { scroll-padding-top: 5rem; }
    held by two lions of Judah. Everything is sized in em, and --al-e scales it so the whole picture fits one screen, on desktop and on a phone. ---- */
 .aleph { --al-vh: 100vh; --al-e: 12px;
   --al-line: rgba(255, 166, 38, 0.92); --al-line2: rgba(255, 166, 38, 0.46); --al-div: rgba(255, 166, 38, 0.2);
-  --al-s1: rgba(66, 88, 206, 0.36); --al-s2: rgba(14, 24, 104, 0.62); --al-g1: #ffc459; --al-g2: #ffa31a; --al-g3: #c9760a; --al-glow: rgba(255, 166, 38, 0.34);
+  --al-s1: #2f50b4; --al-s2: #0c1858; --al-g1: #ffc459; --al-g2: #ffa31a; --al-g3: #c9760a; --al-glow: rgba(255, 166, 38, 0.34);
   position: relative; isolation: isolate; overflow: hidden; width: 100%; margin: 3rem 0 0; padding: 0 var(--gutter); text-align: center;
   font-size: var(--al-e); line-height: 1.2; }
 @supports (height: 100svh) { .aleph { --al-vh: 100svh; } }
-.aleph { --al-e: clamp(5px, min(calc((100vw - 2 * var(--gutter)) / 87), calc((var(--al-vh) - 5.4rem) / 45.4)), 17px); }
+.aleph { --al-e: clamp(5px, min(calc((100vw - 2 * var(--gutter)) / 87), calc((var(--al-vh) - 5.4rem) / 46.4)), 17px); }
 :root[data-theme="light"] .aleph { --al-line: rgba(150, 84, 0, 0.9); --al-line2: rgba(150, 84, 0, 0.42); --al-div: rgba(150, 84, 0, 0.22);
-  --al-s1: rgba(255, 244, 214, 0.96); --al-s2: rgba(255, 228, 176, 0.62); --al-g1: #f0b24c; --al-g2: #cf8a1a; --al-g3: #9a5a08; --al-glow: rgba(173, 97, 0, 0.26); }
+  --al-g1: #f0b24c; --al-g2: #cf8a1a; --al-g3: #9a5a08; --al-glow: rgba(173, 97, 0, 0.26); }
 .al-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .al-defs .g1 { stop-color: var(--al-g1); } .al-defs .g2 { stop-color: var(--al-g2); } .al-defs .g3 { stop-color: var(--al-g3); }
 .al-defs .s1 { stop-color: var(--al-s1); } .al-defs .s2 { stop-color: var(--al-s2); }
@@ -1164,10 +1164,23 @@ html { scroll-padding-top: 5rem; }
 .aleph h2 { margin: 0.12em 0 0; font: 400 2.6em/1.12 var(--display); color: var(--paper); text-wrap: balance; }
 .al-quote { margin: 0.35em 0 0; font: italic 400 1.5em/1.3 var(--display); letter-spacing: 0.04em; color: var(--rota-ink); text-shadow: 0 0 1em var(--rota-glow); }
 
-.al-tablets { position: relative; width: 41em; height: 35.2em; margin: 0 auto; padding: 5.8em 1.7em 1em; }
+.al-tablets { position: relative; width: 41em; height: 35.2em; margin: 0 auto; padding: 5.8em 1.7em 1em;
+  /* the tablet is lapis lazuli with gold in the light theme too, so its inks are its own */
+  --al-line: #f3bd4e; --al-line2: rgba(243, 189, 78, 0.55); --al-div: rgba(243, 200, 110, 0.24);
+  --al-ink: #ffd27a; --al-ink2: rgba(246, 234, 208, 0.86); --al-ink3: rgba(246, 234, 208, 0.64); --al-num: #fff4d6; --al-gl-glow: rgba(255, 166, 38, 0.5); }
+/* lapis lazuli: a soft sheen, faint white veins of calcite and little flecks of gold (pyrite), a pearl-beaded gold edge, lotus flowers, and a stepped plinth */
+.al-sheen { fill: url(#al-sheen); }
+.al-vein path { fill: none; stroke: rgba(196, 214, 255, 0.11); stroke-width: 1.2; stroke-linecap: round; }
+.al-vein path:nth-child(2n) { stroke-width: 0.7; stroke: rgba(196, 214, 255, 0.08); }
+.al-fleck circle { fill: #f3c84a; }
+.al-pearls { fill: none; stroke: url(#al-rim); stroke-width: 2.1; stroke-linecap: round; stroke-dasharray: 0.01 5.6; }
+.al-corner path { fill: url(#al-rim); }
+.al-lotus path { fill: url(#al-rim); }
+.al-plinth rect { fill: url(#al-rim); stroke: rgba(120, 66, 0, 0.55); stroke-width: 0.8; }
+:root[data-theme="light"] .al-plinth rect { stroke: rgba(120, 66, 0, 0.75); }
 .al-slab { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.1em var(--al-glow)); }
-.al-stone { fill: url(#al-stone); stroke: var(--al-line); stroke-width: 2.4; stroke-linejoin: round; }
-.al-ln2 { fill: none; stroke: var(--al-line2); stroke-width: 1.2; }
+.al-stone { fill: url(#al-stone); stroke: url(#al-rim); stroke-width: 2.8; stroke-linejoin: round; }
+.al-ln2 { fill: none; stroke: var(--al-line2); stroke-width: 1.1; stroke-linejoin: round; }
 .al-ln { stroke: var(--al-line); stroke-width: 1.3; stroke-linecap: round; }
 .al-fillg { fill: url(#al-gold); }
 .al-crown .al-fillg { fill: url(#al-crown); }
@@ -1176,35 +1189,33 @@ html { scroll-padding-top: 5rem; }
 
 .al-tier { position: relative; }
 .al-head { display: flex; align-items: center; gap: 0.7em; direction: rtl; margin: 0 0.2em 0.35em; height: 1.55em; }
-.al-head-he { font: 500 1.28em/1 "Noto Serif Hebrew", "SBL Hebrew", serif; letter-spacing: 0.05em; color: var(--rota-ink); text-shadow: 0 0 0.9em var(--rota-glow); }
+.al-head-he { font: 500 1.28em/1 "Noto Serif Hebrew", "SBL Hebrew", serif; letter-spacing: 0.05em; color: var(--al-ink); text-shadow: 0 0 0.9em var(--al-gl-glow); }
 .al-head i { flex: 1; height: 1px; background: linear-gradient(270deg, var(--al-line), rgba(255, 166, 38, 0)); }
-.al-head-en { direction: ltr; font: 600 0.68em/1.2 var(--text); letter-spacing: 0.26em; text-transform: uppercase; color: var(--paper-faint); white-space: nowrap; }
-.al-head-en b { margin-inline-start: 0.5em; font-weight: 600; color: var(--rota-ink); }
+.al-head-en { direction: ltr; font: 600 0.68em/1.2 var(--text); letter-spacing: 0.26em; text-transform: uppercase; color: var(--al-ink3); white-space: nowrap; }
+.al-head-en b { margin-inline-start: 0.5em; font-weight: 600; color: var(--al-ink); }
 
 .al-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; direction: rtl; }
 .al-cell { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; height: 7.3em; padding: 0.15em 0 0; }
 .al-cell + .al-cell::before { content: ""; position: absolute; inset: 0.5em auto 0.4em 0; width: 1px; background: linear-gradient(180deg, rgba(255, 166, 38, 0), var(--al-div) 22%, var(--al-div) 78%, rgba(255, 166, 38, 0)); }
-.al-gl { font: 500 2.4em/1.12 "Noto Serif Hebrew", "SBL Hebrew", serif; color: var(--rota-ink); text-shadow: 0 0 0.9em var(--rota-glow), 0 0 0.3em var(--rota-glow); transition: text-shadow 0.28s ease; }
+.al-gl { font: 500 2.4em/1.12 "Noto Serif Hebrew", "SBL Hebrew", serif; color: var(--al-ink); text-shadow: 0 0 0.8em var(--al-gl-glow), 0 0 0.25em var(--al-gl-glow); transition: text-shadow 0.28s ease; }
 .al-v { position: relative; z-index: 0; display: grid; place-items: center; width: 2.2em; height: 2.2em; margin: 0.1em 0 0.2em;
-  font: 700 0.98em/1 var(--text); font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0; color: var(--paper); }
+  font: 700 0.98em/1 var(--text); font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0; color: var(--al-num); }
 .al-v::before { content: ""; position: absolute; z-index: -1; inset: 0.28em; transform: rotate(45deg); border: 1px solid var(--al-line); background: rgba(255, 166, 38, 0.18); box-shadow: 0 0 1.1em rgba(255, 166, 38, 0.55); }
-.al-nm { max-width: 100%; font: 600 0.66em/1.25 var(--text); letter-spacing: 0.12em; text-transform: uppercase; color: var(--paper-dim); white-space: nowrap; }
-.al-fin { margin-top: 0.1em; font: italic 400 0.82em/1 var(--display); letter-spacing: 0.04em; color: var(--rota-ink); }
-.al-cell.is-final .al-gl { color: var(--paper); text-shadow: 0 0 0.9em var(--rota-glow), 0 0 0.3em var(--rota-glow), 0 0 0.1em rgba(255, 166, 38, 0.7); }
+.al-nm { max-width: 100%; font: 600 0.66em/1.25 var(--text); letter-spacing: 0.12em; text-transform: uppercase; color: var(--al-ink2); white-space: nowrap; }
+.al-fin { margin-top: 0.1em; font: italic 400 0.82em/1 var(--display); letter-spacing: 0.04em; color: var(--al-ink); }
+.al-cell.is-final .al-gl { color: var(--al-num); text-shadow: 0 0 0.8em var(--al-gl-glow), 0 0 0.25em var(--al-gl-glow), 0 0 0.1em rgba(255, 166, 38, 0.7); }
 .al-cell.is-final .al-v::before { background: rgba(255, 255, 255, 0.1); }
-:root[data-theme="light"] .al-cell.is-final .al-gl { color: var(--paper); text-shadow: 0 0 0.8em var(--rota-glow), 0 0 0.25em var(--rota-glow); }
-:root[data-theme="light"] .al-v { color: var(--paper); }
 
 .al-maat { position: absolute; bottom: 1.2em; width: 23em; height: auto; filter: drop-shadow(0 0 0.9em var(--al-glow)); pointer-events: none; }
 .al-maat-l { left: 0.2em; transform: scaleX(-1); }
 .al-maat-r { right: 0.2em; }
-.al-base { position: relative; z-index: 0; display: flex; align-items: center; gap: 0.8em; margin: 0.15em 0 0; height: 1em; }
+.al-base { position: relative; z-index: 0; display: flex; align-items: center; gap: 0.8em; margin: 1.1em 0 0; height: 1em; }
 .al-base i { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255, 166, 38, 0), var(--al-line)); }
 .al-base i:last-child { transform: scaleX(-1); }
 .al-base b { width: 0.6em; height: 0.6em; background: var(--rota); transform: rotate(45deg); box-shadow: 0 0 0.9em var(--rota-glow); }
 @media (hover: hover) { .al-cell:hover .al-gl { text-shadow: 0 0 1.3em var(--rota-glow), 0 0 0.5em var(--rota-glow), 0 0 0.15em rgba(255, 190, 90, 0.8); } }
 @media (max-width: 40rem) {
-  .aleph { margin-top: 2rem; --al-e: clamp(5px, min(calc((100vw - 2 * var(--gutter)) / 41.4), calc((var(--al-vh) - 4.4rem) / 50.4)), 17px); }
+  .aleph { margin-top: 2rem; --al-e: clamp(5px, min(calc((100vw - 2 * var(--gutter)) / 41.4), calc((var(--al-vh) - 4.4rem) / 51.4)), 17px); }
   .al-frame { width: 41em; padding: 0; }
   .al-top { min-height: 13.2em; padding: 0.4em 11.8em 1.5em; display: flex; flex-direction: column; justify-content: center; }
   .aleph-kicker { font-size: 1.5em; }
@@ -1501,6 +1512,7 @@ html { scroll-padding-top: 5rem; }
 .horus .horus-night { filter: drop-shadow(0 0 22px rgba(98, 130, 255, 0.34)); }
 .horus .horus-day { display: none; }
 :root[data-theme="light"] .horus .horus-night { display: none; }
+@media (max-width: 40rem) { .horus { width: calc((100% - 2 * var(--gutter, 1.2rem)) * 0.8); } }      /* a little smaller on a phone */
 :root[data-theme="light"] .horus .horus-day { display: block; filter: drop-shadow(0 6px 14px rgba(8, 16, 74, 0.16)); }
 
 /* ---- R39: Cabinet pictures drawn in dark lines on a clear ground sit on the warm paper, like the Egyptian pictures on About ---- */
@@ -1548,3 +1560,24 @@ html { scroll-padding-top: 5rem; }
 .mysky .ms-saves .ms-ic { width: 1.1rem; height: 1.1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mysky .ms-saves .act-btn:disabled { opacity: 0.6; cursor: progress; }
 .mysky .ms-save-note { flex: 1 1 100%; margin: 0; min-height: 1.3em; text-align: center; }
+
+/* ---------------------------------------------------------------- R42: the esoteric lens in My sky today */
+.mysky .ms-lens { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.1rem 0 0.2rem; }
+.mysky .ms-lens-l { margin-right: 0.3rem; font-size: 0.95rem; color: var(--paper-dim); }
+.mysky .ms-lens-b { min-height: 2.4rem; padding: 0.3rem 0.95rem; font: 400 1rem/1.2 var(--text); color: var(--paper); background: transparent;
+  border: 1px solid var(--rule-strong); border-radius: 999px; cursor: pointer; }
+.mysky .ms-lens-b[aria-pressed="true"] { color: var(--rota-ink); border-color: var(--rota-ink); background: var(--wash-faint); box-shadow: 0 0 0.9rem -0.3rem var(--rota-glow); }
+.mysky .ms-lens-b:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; }
+.mysky .ms-lens-h { margin: 0.45rem 0 0.9rem; max-width: 40rem; }
+.mysky .ms-lens-h a { color: var(--rota-ink); }
+.mysky .ms-eso { margin: 0.5rem 0 0; border-top: 1px dashed var(--rule); }
+.mysky .ms-eso > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0 0.15rem; font: italic 400 0.98rem/1.3 var(--display); color: var(--rota-ink); }
+.mysky .ms-eso > summary::-webkit-details-marker { display: none; }
+.mysky .ms-eso > summary::before { content: "+"; display: inline-block; width: 1em; text-align: center; font-style: normal; }
+.mysky .ms-eso[open] > summary::before { content: "\2212"; }
+.mysky .ms-eso > summary:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; border-radius: 0.2rem; }
+.mysky .ms-eline { margin: 0.3rem 0 0; font-size: 0.97rem; line-height: 1.5; color: var(--paper-dim); }
+.mysky .ms-elist { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.45rem; font-size: 0.97rem; line-height: 1.5; color: var(--paper-dim); }
+.mysky .ms-card .ms-eso { margin-top: 0.6rem; }
+.mysky > .ms-body > .ms-eso { margin-top: 0.6rem; }
+.mysky[data-lens="eso"] .ms-touch li { border-left-color: var(--rota-ink); }

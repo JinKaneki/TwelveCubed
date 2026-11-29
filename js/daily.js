@@ -760,18 +760,23 @@ var ORN = (function () {
    the overlay and put back on close) with the time under it, and the screen kept on while it is open (window.TCWake). Under the dial there are
    three choices, as on the page: My clock and UTC show the Cistercian time on one line (hours, minutes, seconds); Analog shows the analog face
    (the Buddha one) on this device's clock. The dial itself always keeps UTC. The ground is pure black (OLED) by default, and the Background button
-   steps through the pictures listed in BGS below. Choices are remembered on this device. Nothing is sent anywhere.
+   steps through the pictures listed in BGS below. A fourth choice, Clean, is an analog face with no plaque and no picture, only the ticks, the numbers and the
+   hands drawn straight on the background, and the Celestial clock button hides the dial altogether so that the time (or the analog face) fills the screen.
+   Choices are remembered on this device. Nothing is sent anywhere.
    To add a background: put the picture in img/ (or daily/img/) and add one line to BGS; nothing else needs to change. */
 (function () {
   "use strict";
   var D = window.TCDaily, C = window.TCCist, tools = document.querySelector(".cist-tools"), cosmos = document.querySelector("[data-cosmos]");
   if (!D || !D.clock || !C || !tools || !cosmos || cosmos.hasAttribute("data-soon")) return;
-  var clock = D.clock, ZKEY = "tc_clockmode_zone", DKEY = "tc_clockmode_dim", BKEY = "tc_clockmode_bg", LKEY = "tc_clockmode_layout";
+  var clock = D.clock, ZKEY = "tc_clockmode_zone", DKEY = "tc_clockmode_dim", BKEY = "tc_clockmode_bg", LKEY = "tc_clockmode_layout", CKEY = "tc_clockmode_dial";
   var ROOT = document.body.getAttribute("data-root") || "";
   var BGS = [
     { id: "oled", name: "OLED black" },
     { id: "lotus", name: "Blue lotus", img: "daily/img/time-serenity.jpg", pos: "50% 50%", shade: 0.42 },
-    { id: "blossom", name: "Blossom branch", img: "img/peaceful-desktop.jpg", tall: "img/peaceful-mobile.jpg", pos: "50% 50%", tallPos: "72% 30%", shade: 0.5 }
+    { id: "blossom", name: "Blossom branch", img: "img/peaceful-desktop.jpg", tall: "img/peaceful-mobile.jpg", pos: "50% 50%", tallPos: "72% 30%", shade: 0.5 },
+    /* "tall" is the picture made for a phone held upright (it is used whenever the screen is taller than wide) */
+    { id: "chameleon", name: "Chameleon", img: "img/clock-chameleon.jpg", tall: "img/clock-chameleon-mobile.jpg", pos: "50% 50%", shade: 0.42 },    /* photo: David Clode, Unsplash */
+    { id: "symbols", name: "Symbols", img: "img/clock-symbols.jpg", tall: "img/clock-symbols-mobile.jpg", pos: "50% 50%", shade: 0.62 }
   ];
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -780,10 +785,10 @@ var ORN = (function () {
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
 
   var faceSrc = document.querySelector("[data-analog]"), canAnalog = !!faceSrc;
-  var open = false, root = null, dial = null, noteEl = null, dateEl = null, readEl = null, timeEl = null, anEl = null, stage = null, home = null, prevFocus = null, lastMin = -1;
-  var hands = {}, tall = window.matchMedia ? window.matchMedia("(max-aspect-ratio: 1/1)") : null;
+  var open = false, root = null, dial = null, noteEl = null, dateEl = null, readEl = null, timeEl = null, anEl = null, cleanEl = null, stage = null, home = null, prevFocus = null, lastMin = -1;
+  var hands = {}, chands = {}, dialOn = store(CKEY) !== "0", tall = window.matchMedia ? window.matchMedia("(max-aspect-ratio: 1/1)") : null;
   var mode = store(ZKEY), dim = store(DKEY) === "1", slots = {}, lastLine = "", bg = 0;
-  mode = mode === "utc" || (mode === "analog" && canAnalog) ? mode : "local";
+  mode = mode === "utc" || mode === "clean" || (mode === "analog" && canAnalog) ? mode : "local";
   (function () { var b = store(BKEY); for (var i = 0; i < BGS.length; i++) if (BGS[i].id === b) bg = i; })();
   function zone() { return mode === "utc" ? "utc" : "local"; }
 
@@ -816,6 +821,17 @@ var ORN = (function () {
     tools.insertBefore(line, awake); line.appendChild(awake); line.appendChild(btn);
   } else tools.appendChild(btn);
 
+  function cleanFace() {                                                  /* an analog face with nothing behind it: 60 ticks, the numbers 1 to 12, three hands */
+    var s = '<svg viewBox="-100 -100 200 200" role="img" aria-label="Analog clock face" focusable="false">', i, a, b, r1;
+    for (i = 0; i < 60; i++) {
+      a = i * Math.PI / 30; r1 = i % 5 === 0 ? 87 : 92;
+      s += '<line class="cc-tk' + (i % 5 === 0 ? " cc-tk5" : "") + '" x1="' + (Math.sin(a) * r1).toFixed(2) + '" y1="' + (-Math.cos(a) * r1).toFixed(2) + '" x2="' + (Math.sin(a) * 97).toFixed(2) + '" y2="' + (-Math.cos(a) * 97).toFixed(2) + '"/>';
+    }
+    for (i = 1; i <= 12; i++) { b = i * Math.PI / 6; s += '<text class="cc-n" x="' + (Math.sin(b) * 70).toFixed(2) + '" y="' + (-Math.cos(b) * 70).toFixed(2) + '" dy="0.36em">' + i + "</text>"; }
+    return s + '<g data-an="h"><line class="cc-h" x1="0" y1="7" x2="0" y2="-45"/></g><g data-an="m"><line class="cc-m" x1="0" y1="9" x2="0" y2="-64"/></g>' +
+      '<g data-an="s"><line class="cc-s" x1="0" y1="16" x2="0" y2="-80"/></g><circle class="cc-cap" r="4.4"/></svg>';
+  }
+
   function build() {
     root = document.createElement("div");
     root.className = "clockmode"; root.hidden = true;
@@ -824,9 +840,11 @@ var ORN = (function () {
     root.innerHTML =
       '<div class="cm-bar">' +
       '<span class="cm-seg" role="group" aria-label="The time under the celestial clock"><button type="button" data-cmz="local">My clock</button><button type="button" data-cmz="utc">UTC</button>' +
-      (canAnalog ? '<button type="button" data-cmz="analog">Analog</button>' : "") + '</span>' +
+      (canAnalog ? '<button type="button" data-cmz="analog">Analog</button>' : "") +
+      '<button type="button" data-cmz="clean" title="Clean analog: the dial, the numbers and the hands only, straight on the background" aria-label="Clean analog: the dial, the numbers and the hands only, straight on the background">Clean</button></span>' +
       '<button type="button" class="cm-b" data-cm-dim aria-pressed="false">Dim</button>' +
       '<button type="button" class="cm-b cm-bgb" data-cm-bg><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.2" r="1.6"/><path d="M4 17.5l5-4.6 3.4 3 3-2.6 4.6 4.2"/></svg><span class="cm-bgw">Background:</span> <span data-cm-bgn></span></button>' +
+      '<button type="button" class="cm-b cm-cel" data-cm-cel aria-pressed="true"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.4"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21"/></svg><span class="cm-lw">Celestial clock</span></button>' +
       '<button type="button" class="cm-b cm-lay" data-cm-lay><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="9" width="10" height="12" rx="1.6"/><path d="M9 5.5h6.5a4 4 0 0 1 4 4V11"/><path d="M17.2 9.2l2.3 2.3 2.3-2.3"/></svg><span class="cm-lw">Rotate</span></button>' +
       '<button type="button" class="cm-b cm-save" data-cm-save title="Save a picture of this screen"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M8 10.5l4 4 4-4"/><path d="M5 19h14"/></svg><span class="cm-lw">Save</span></button>' +
       (canFull ? '<button type="button" class="cm-b" data-cm-full aria-pressed="false">Full screen</button>' : "") +
@@ -836,22 +854,29 @@ var ORN = (function () {
       '<figure class="cm-slot" data-g="h"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure><span class="cm-sep" aria-hidden="true"></span>' +
       '<figure class="cm-slot" data-g="m"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure><span class="cm-sep" aria-hidden="true"></span>' +
       '<figure class="cm-slot" data-g="s"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure></div>' +
-      '<div class="cm-analog" data-cm-analog hidden></div></div></div>' +
+      '<div class="cm-analog" data-cm-analog hidden></div><div class="cm-clean" data-cm-clean hidden></div></div></div>' +
       '<p class="cm-date" data-cm-date></p><p class="cm-note" data-cm-note></p><p class="sr" data-cm-read role="status"></p>';
     document.body.appendChild(root);
     dial = root.querySelector("[data-cm-dial]"); noteEl = root.querySelector("[data-cm-note]"); dateEl = root.querySelector("[data-cm-date]"); readEl = root.querySelector("[data-cm-read]");
-    timeEl = root.querySelector("[data-cm-time]"); anEl = root.querySelector("[data-cm-analog]");
+    timeEl = root.querySelector("[data-cm-time]"); anEl = root.querySelector("[data-cm-analog]"); cleanEl = root.querySelector("[data-cm-clean]");
     Array.prototype.forEach.call(root.querySelectorAll(".cm-slot"), function (el) { slots[el.getAttribute("data-g")] = { el: el, last: null }; });
     if (canAnalog) {                                                       /* the page's own analog face, copied, with its own hands */
       var face = faceSrc.firstElementChild ? faceSrc.firstElementChild.cloneNode(true) : null;
       if (face) { anEl.appendChild(face); Array.prototype.forEach.call(anEl.querySelectorAll("[data-an]"), function (g) { hands[g.getAttribute("data-an")] = g; }); }
     }
+    cleanEl.innerHTML = cleanFace();                                        /* the clean analog face, drawn here: ticks, numbers and hands, nothing behind them */
+    Array.prototype.forEach.call(cleanEl.querySelectorAll("[data-an]"), function (g) { chands[g.getAttribute("data-an")] = g; });
     paintBar(); paintBg();
 
     root.addEventListener("click", function (ev) {
       var z = ev.target.closest("[data-cmz]");
       if (z) { mode = z.getAttribute("data-cmz"); store(ZKEY, mode); lastLine = ""; Object.keys(slots).forEach(function (k) { slots[k].last = null; }); paintBar(); render(clock.now()); return; }
       if (ev.target.closest("[data-cm-dim]")) { dim = !dim; store(DKEY, dim ? "1" : "0"); paintBar(); return; }
+      if (ev.target.closest("[data-cm-cel]")) {                           /* show or hide the celestial clock; hidden, the time fills the screen */
+        dialOn = !dialOn; store(CKEY, dialOn ? null : "0"); lastLine = ""; paintBar(); render(clock.now());
+        if (dialOn) (D.cosmos ? D.cosmos() : Promise.resolve()).then(place, place);
+        return;
+      }
       if (ev.target.closest("[data-cm-bg]")) { bg = (bg + 1) % BGS.length; store(BKEY, BGS[bg].id); paintBg(); return; }
       var lay = ev.target.closest("[data-cm-lay]");
       if (lay) {
@@ -883,8 +908,14 @@ var ORN = (function () {
   function paintBar() {
     if (!root) return;
     root.classList.toggle("is-dim", dim);
-    root.setAttribute("data-mode", mode);
-    timeEl.hidden = mode === "analog"; anEl.hidden = mode !== "analog";
+    root.setAttribute("data-mode", mode); root.setAttribute("data-dial", dialOn ? "on" : "off");
+    timeEl.hidden = mode === "analog" || mode === "clean"; anEl.hidden = mode !== "analog"; cleanEl.hidden = mode !== "clean";
+    var cb = root.querySelector("[data-cm-cel]");
+    if (cb) {
+      cb.setAttribute("aria-pressed", String(dialOn));
+      var ct = dialOn ? "Celestial clock: shown. Press to hide it and keep only the time" : "Celestial clock: hidden. Press to show it";
+      cb.title = ct; cb.setAttribute("aria-label", ct);
+    }
     Array.prototype.forEach.call(root.querySelectorAll("[data-cmz]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cmz") === mode)); });
     var d = root.querySelector("[data-cm-dim]"); if (d) d.setAttribute("aria-pressed", String(dim));
     var f = root.querySelector("[data-cm-full]"); if (f) f.setAttribute("aria-pressed", String(!!fsEl()));
@@ -958,15 +989,16 @@ var ORN = (function () {
   function render(ms) {
     if (!open) return;
     var p = parts(ms);
-    if (mode === "analog") {
-      if (hands.h) {
+    if (mode === "analog" || mode === "clean") {
+      var H = mode === "clean" ? chands : hands;
+      if (H.h) {
         var sf = p.s + (((ms % 1000) + 1000) % 1000) / 1000;
-        hands.h.setAttribute("transform", "rotate(" + (((p.h % 12) + (p.mi + sf / 60) / 60) * 30).toFixed(2) + ")");
-        hands.m.setAttribute("transform", "rotate(" + ((p.mi + sf / 60) * 6).toFixed(2) + ")");
-        hands.s.setAttribute("transform", "rotate(" + (sf * 6).toFixed(2) + ")");
+        H.h.setAttribute("transform", "rotate(" + (((p.h % 12) + (p.mi + sf / 60) / 60) * 30).toFixed(2) + ")");
+        H.m.setAttribute("transform", "rotate(" + ((p.mi + sf / 60) * 6).toFixed(2) + ")");
+        H.s.setAttribute("transform", "rotate(" + (sf * 6).toFixed(2) + ")");
       }
     } else { put("h", p.h); put("m", p.mi); put("s", p.s); }
-    var line = DAYS[p.w] + " " + p.D + " " + MONTHS[p.M] + " " + p.Y + " · " + zoneName() + (zone() === "local" ? " · the dial keeps UTC" : "");
+    var line = DAYS[p.w] + " " + p.D + " " + MONTHS[p.M] + " " + p.Y + " · " + zoneName() + (zone() === "local" && dialOn ? " · the dial keeps UTC" : "");
     if (line !== lastLine) { lastLine = line; dateEl.textContent = line; }
     var min = Math.floor(ms / 60000);
     if (min !== lastMin) { lastMin = min; readEl.textContent = two(p.h) + ":" + two(p.mi) + " " + zoneName(); }
@@ -976,7 +1008,7 @@ var ORN = (function () {
     if (!open) return;
     var st = cosmos.querySelector("[data-stage]") || (stage && stage.isConnected ? stage : null);
     if (!st) { dial.innerHTML = '<p class="cm-wait">The celestial clock could not load. Close this and try again.</p>'; return; }
-    if (st.parentNode === dial) return;
+    if (st.parentNode === dial) { clock.kick(); return; }
     stage = st; home = document.createComment("clock mode"); st.parentNode.insertBefore(home, st);
     dial.textContent = ""; dial.appendChild(st);
     clock.kick();
@@ -992,8 +1024,7 @@ var ORN = (function () {
     if (window.TCWake) window.TCWake.on("clock").then(paintNote);
     paintNote(); paintBar(); paintBg();
     try { var f = root.requestFullscreen || root.webkitRequestFullscreen, r = f && f.call(root); if (r && r.catch) r.catch(function () { /* the overlay already fills the window */ }); } catch (e) { /* no full screen here */ }
-    var ready = D.cosmos ? D.cosmos() : Promise.resolve();
-    ready.then(place, place);
+    if (dialOn) { var ready = D.cosmos ? D.cosmos() : Promise.resolve(); ready.then(place, place); }     /* hidden, the celestial clock is not even loaded */
     render(clock.now());
     var x = root.querySelector("[data-cm-close]"); if (x) x.focus();
   }

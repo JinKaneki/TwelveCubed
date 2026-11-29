@@ -305,6 +305,8 @@
       y += 104 + 30; textAt("My sky today", "400 58px " + DISPLAY, P.ink, W / 2, y + 40, "center"); y += 74;
       var nm = whoName(sec);
       if (nm) { textAt(nm, "italic 400 44px " + DISPLAY, P.rotaInk, W / 2, y + 28, "center"); y += 54; }
+      var esoPic = sec.getAttribute("data-lens") === "eso";
+      if (esoPic) { textAt("The esoteric lens", "italic 400 32px " + DISPLAY, P.dim, W / 2, y + 22, "center"); y += 48; }
       textAt(skyLine(skyMoment(sec)), "400 26px " + TEXT, P.dim, W / 2, y + 22, "center", 0.3); y += 44;
       var lede = sec.querySelector(".ms-lede");
       if (lede) {
@@ -390,7 +392,7 @@
       var cv = newCanvas(W, H, S), ctx = cv.ctx;
       plate(ctx, W, H, P);
       ops.forEach(function (f) { ctx.save(); f(ctx); ctx.restore(); });
-      return finish(cv.c, "twelve-cubed-my-sky-" + stamp(new Date(), true) + ".png");
+      return finish(cv.c, "twelve-cubed-my-sky-" + (esoPic ? "esoteric-" : "") + stamp(new Date(), true) + ".png");
     });
   }
 
@@ -405,7 +407,9 @@
     var R = root.getBoundingClientRect(), W = Math.round(R.width), H0 = Math.round(R.height);
     var S = Math.max(1, Math.min(3, 2400 / Math.max(W, H0))), dim = root.classList.contains("is-dim"), rcs = getComputedStyle(root);
     function rel(el) { var r = el.getBoundingClientRect(); return { x: r.left - R.left, y: r.top - R.top, w: r.width, h: r.height }; }
-    var stage = root.querySelector("[data-stage]"), dialSvg = stage && stage.querySelector("svg"), timeEl = root.querySelector("[data-cm-time]"), anEl = root.querySelector("[data-cm-analog]");
+    var stageEl = root.querySelector("[data-stage]"), stage = stageEl && stageEl.getBoundingClientRect().width > 0 ? stageEl : null;      /* hidden with the Celestial clock button: left out */
+    var dialSvg = stage && stage.querySelector("svg"), timeEl = root.querySelector("[data-cm-time]"), anEl = root.querySelector("[data-cm-analog]");
+    var cleanEl = root.querySelector("[data-cm-clean]"), cleanSvg = cleanEl && !cleanEl.hidden ? cleanEl.querySelector("svg") : null;
     var showTime = timeEl && !timeEl.hidden, showAn = anEl && !anEl.hidden && anEl.querySelector(".an-face");
     var bgUrl = null, bgShade = 0, m;
     if (!noPhotos && root.getAttribute("data-bg") !== "oled") {
@@ -420,10 +424,11 @@
         dialSvg ? svgImage(dialSvg, rel(dialSvg).w * S, rel(dialSvg).h * S) : null,
         Promise.all(signs.map(function (sl) { var sv = sl.querySelector(".cm-sign svg"), r = sv && rel(sv); return sv ? svgImage(sv, r.w * S, r.h * S) : null; })),
         showAn ? svgImage(showAn.querySelector("svg"), rel(showAn.querySelector("svg")).w * S, rel(showAn.querySelector("svg")).h * S) : null,
-        faceBefore ? loadImage(faceBefore[1]) : null
+        faceBefore ? loadImage(faceBefore[1]) : null,
+        cleanSvg ? svgImage(cleanSvg, rel(cleanSvg).w * S, rel(cleanSvg).h * S) : null
       ]);
     }).then(function (a) {
-      var bgImg = a[0], dialImg = a[1], signImgs = a[2], faceImg = a[3], buddha = a[4];
+      var bgImg = a[0], dialImg = a[1], signImgs = a[2], faceImg = a[3], buddha = a[4], cleanImg = a[5];
       var date = root.querySelector("[data-cm-date]"), note = root.querySelector("[data-cm-note]");
       var dr = date ? rel(date) : null, nr = note && note.textContent.trim() ? rel(note) : null;
       var dcs = date ? getComputedStyle(date) : null, fs = dcs ? num(dcs.fontSize, 14) : 14;
@@ -473,6 +478,11 @@
         if (faceImg) { var svr = rel(showAn.querySelector("svg")); lx.drawImage(faceImg, svr.x, svr.y, svr.w, svr.h); }
         lx.restore();
         lx.strokeStyle = "rgba(255,163,26,0.6)"; lx.lineWidth = 1; rr(lx, fr.x - 0.5, fr.y - 0.5, fr.w + 1, fr.h + 1, rad + 0.5); lx.stroke();
+      }
+      if (cleanImg) {                                                       /* the clean analog face: no plaque, only a soft shadow under the ticks, numbers and hands */
+        var cr = rel(cleanSvg);
+        lx.save(); lx.shadowColor = "rgba(0,0,0,0.85)"; lx.shadowBlur = 5 * S; lx.shadowOffsetY = 1 * S; lx.drawImage(cleanImg, cr.x, cr.y, cr.w, cr.h); lx.restore();
+        lx.drawImage(cleanImg, cr.x, cr.y, cr.w, cr.h);
       }
       if (date) drawText(lx, date, 1);
       if (dim) { lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "source-atop"; lx.fillStyle = "rgba(0,0,0,0.5)"; lx.fillRect(0, 0, lay.width, lay.height); lx.globalCompositeOperation = "source-over"; }

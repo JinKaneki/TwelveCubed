@@ -14,7 +14,10 @@
   "use strict";
   var TC = window.TC;
   if (!TC) return;
-  var SIGNS = TC.SIGNS, esc = TC.esc, WHO_KEY = "tc_mysky_who";
+  var SIGNS = TC.SIGNS, esc = TC.esc, WHO_KEY = "tc_mysky_who", LENS_KEY = "tc_lens";
+  var LEDE_PLAIN = "Today’s sky laid over your own three lights. A reflection, not a forecast.";
+  var LEDE_ESO = "Today’s sky laid over your own three lights, read through the esoteric lens: one tradition’s framework, after Alice A. Bailey, in our own words. A reflection, not a forecast.";
+  var LENS_HINT = "Plain is the everyday reading, with a closed Esoteric lens drop-down under each part. Esoteric reads every part in that voice, and Save it all then saves that version.";
   var E = null, Astro = null, libs = null;
 
   /* ---------- the sky engine, loaded in the same order as TC.loadSky (Chiron before the ephemeris, so the wheel keeps it) ---------- */
@@ -37,8 +40,11 @@
     libs = seq.reduce(function (p, s) { return p.then(function () { return loadScript(s); }); }, Promise.resolve()).then(function () {
       E = window.TCEphem; Astro = window.TCAstro;
       if (!E || !Astro) throw new Error("no sky engine");
-      /* the planet drawings of the chart wheel, for the picture; without them the picture uses letters */
-      return window.TCWheel ? 0 : loadScript("js/chartwheel.js").catch(function () { /* optional */ });
+      /* the planet drawings of the chart wheel, for the picture (without them the picture uses letters), and the esoteric lens (without it the page stays plain) */
+      var more = [];
+      if (!window.TCWheel) more.push(loadScript("js/chartwheel.js").catch(function () { /* optional */ }));
+      if (!window.TCEso) more.push(loadScript("js/esoteric.js").catch(function () { /* optional */ }));
+      return Promise.all(more);
     });
     libs.catch(function () { libs = null; });
     return libs;
@@ -310,7 +316,15 @@
       '<p class="hint ms-save-note" role="status" aria-live="polite"></p></div>';
   }
 
-  function paint(d) {
+  /* the closed Esoteric lens drop-down that sits under a plain reading (its paragraphs use .ms-eline, which the saved picture leaves out) */
+  function esoBox(lines) {
+    var l = lines.filter(Boolean);
+    return l.length ? '<details class="ms-eso"><summary>Esoteric lens</summary>' + l.map(function (t) { return '<p class="ms-eline">' + esc(t) + "</p>"; }).join("") + "</details>" : "";
+  }
+
+  /* lens: "plain" (the everyday reading, each part with a closed Esoteric lens drop-down) or "eso" (every part re-read in the esoteric voice) */
+  function paint(d, lens) {
+    var X = window.TCEso, eso = lens === "eso" && !!X, dd = lens !== "eso" && !!X;
     var p = d.person, L = d.natal.lights, now = d.now, h = "";
     h += '<p class="hint ms-born">' + esc(bornLine(p)) + " · " + esc(dayLong(now)) + ", " + esc(clock(now)) + ".</p>";
     var hasWheel = false;
@@ -321,26 +335,40 @@
     var sunLine = d.sunHouse
       ? "In your " + ordinal(d.sunHouse) + " house (" + HOUSE[d.sunHouse] + "): the part of your life the Sun is lighting this month."
       : "Add your Rising to see which part of your life the Sun is lighting.";
-    var mi = d.sky.moon, moonLines = [];
-    moonLines.push(mi.name + ", " + Math.round(mi.illum * 100) + "% lit.");
-    if (d.moonHouse) moonLines.push("In your " + ordinal(d.moonHouse) + " house (" + HOUSE[d.moonHouse] + "): where her attention rests today.");
-    if (d.ingress) moonLines.push("She moves into " + d.ingress.to + " " + when(d.ingress.ms, now, true) + ".");
+    var mi = d.sky.moon, litLine = mi.name + ", " + Math.round(mi.illum * 100) + "% lit.";
+    var houseLine = d.moonHouse ? "In your " + ordinal(d.moonHouse) + " house (" + HOUSE[d.moonHouse] + "): where her attention rests today." : "";
+    var ingLine = d.ingress ? "She moves into " + d.ingress.to + " " + when(d.ingress.ms, now, true) + "." : "";
     var nx = [];
     if (mi.nextFull) nx.push({ t: mi.nextFull, n: "Full Moon" });
     if (mi.nextNew) nx.push({ t: mi.nextNew, n: "New Moon" });
     nx.sort(function (a, b) { return a.t - b.t; });
-    if (nx.length) moonLines.push("Next: " + nx.map(function (x) { return x.n + " " + dayShort(x.t); }).join(", then ") + ".");
+    var nextLine = nx.length ? "Next: " + nx.map(function (x) { return x.n + " " + dayShort(x.t); }).join(", then ") + "." : "";
+    var sunLines = [sunLine], moonLines = [litLine, houseLine, ingLine, nextLine].filter(Boolean), sunBox = "", moonBox = "";
+    if (X) {
+      var sunE = [X.sunSign(d.sun.sign), X.cross(d.sun.sign), X.sunHouse(d.sunHouse, HOUSE[d.sunHouse])];
+      var moonE = [X.moonPhase(mi.name), X.moonSign(d.moon.sign), X.moonHouse(d.moonHouse, HOUSE[d.moonHouse])];
+      if (eso) {
+        sunLines = sunE;
+        moonLines = [litLine + " " + moonE[0], moonE[1], moonE[2], ingLine, nextLine].filter(Boolean);
+      } else { sunBox = esoBox(sunE); moonBox = esoBox(moonE); }
+    }
     h += '<div class="ms-now">' +
       '<div class="ms-card"><h3>The Sun today</h3><p class="ms-big">' + TC.glyph(d.sun.sign) + "<span>" + d.sun.sign + '</span> <span class="hint">' + E.dm(d.sun.lon) + "</span></p>" +
-      '<p class="ms-line">' + esc(sunLine) + "</p></div>" +
+      sunLines.map(function (t) { return '<p class="ms-line">' + esc(t) + "</p>"; }).join("") + sunBox + "</div>" +
       '<div class="ms-card"><h3>The Moon today</h3><p class="ms-big">' + TC.glyph(d.moon.sign) + "<span>" + d.moon.sign + '</span> <span class="hint">' + E.dm(d.moon.lon) + "</span></p>" +
-      moonLines.map(function (t) { return '<p class="ms-line">' + esc(t) + "</p>"; }).join("") + "</div></div>";
+      moonLines.map(function (t) { return '<p class="ms-line">' + esc(t) + "</p>"; }).join("") + moonBox + "</div></div>";
 
     /* today's Moon against the three lights, by sign */
     if (d.rel.length) {
       h += '<h3 class="ms-h3">The Moon today, from your own lights</h3><ul class="ms-rel">' + d.rel.map(function (r) {
+        if (eso) { var q = X.relation(r.light, r.sign, d.moon.sign, r.dist); return "<li>" + TC.glyph(r.sign) + "<span><strong>" + esc(q[0]) + "</strong>" + esc(q[1]) + "</span></li>"; }
         return "<li>" + TC.glyph(r.sign) + "<span><strong>Your " + LNAME[r.light] + " in " + r.sign + "</strong> and today&rsquo;s Moon in " + d.moon.sign + " are " + esc(RELATION[r.dist]) + ".</span></li>";
       }).join("") + "</ul>";
+      if (dd) {
+        h += '<details class="ms-eso"><summary>Esoteric lens</summary><ul class="ms-elist">' + d.rel.map(function (r) {
+          var q = X.relation(r.light, r.sign, d.moon.sign, r.dist); return "<li><strong>" + esc(q[0]) + "</strong>" + esc(q[1]) + "</li>";
+        }).join("") + "</ul></details>";
+      }
     }
 
     /* planets touching the lights, by degree */
@@ -352,13 +380,15 @@
         if (t.aspect === "conjunction" && key === "moon" && t.light === "moon") special = "The Moon is back on your own Moon, as she is about every four weeks: a day that tends to feel like yourself, and rawer for it.";
         var line = special || aspectLine(t.aspect, STIR[key], LIGHT[t.light]);
         if (t.body.retro) line += " It is retrograde, so it turns back over old ground.";
+        var eLine = X ? X.touch(key, t.aspect, t.light, t.nat.sign, t.body.retro, special ? (key === "sun" ? "sun-sun" : "moon-moon") : null) : "";
         return '<li data-t="' + d.touches.indexOf(t) + '"><p class="ms-t"><strong>' + PNAME[key] + '</strong> <span class="ms-asp">' + t.aspect + "</span> <strong>your " + LNAME[t.light] + "</strong></p>" +
-          '<p class="ms-s">' + esc(line) + "</p>" +
+          '<p class="ms-s">' + esc(eso ? eLine : line) + "</p>" + (dd ? esoBox([eLine]) : "") +
           '<p class="hint ms-m">' + (Math.round(t.orb * 60) === 0 ? "Exact now" : dmOrb(t.orb) + " from exact, " + (t.closing ? "closing in" : "easing")) +
           " · " + PNAME[key] + " at " + E.dm(t.body.lon) + " " + t.body.sign + (t.body.retro ? " (retrograde)" : "") + ", your " + LNAME[t.light] + " at " + E.dm(t.nat.lon) + " " + t.nat.sign + ".</p></li>";
       }).join("") + "</ul>";
     } else {
-      h += '<p class="ms-quiet">No planet is within orb of your ' + (d.missing.length ? "known lights" : "Sun, Moon or Rising") + " at this moment. A quiet sky for you, which is also a kind of weather.</p>";
+      h += '<p class="ms-quiet">' + (eso ? esc(X.quiet()) : "No planet is within orb of your " + (d.missing.length ? "known lights" : "Sun, Moon or Rising") + " at this moment. A quiet sky for you, which is also a kind of weather.") + "</p>";
+      if (dd) h += esoBox([X.quiet()]);
     }
     if (d.missing.length) {
       var why = !d.natal.haveTime ? "the birth time is not known" : !d.natal.full ? "the birth place is not known" : "the sign you chose differs from the one calculated";
@@ -371,8 +401,9 @@
       var days = Math.round((d.sunReturn - now) / 86400000);
       h += '<h3 class="ms-h3">Your solar return</h3><p class="ms-line">The Sun comes back to its birth degree ' + (d.natal.haveTime ? "" : "(give or take a day, as the birth time is not known) ") +
         "on " + esc(dayShort(d.sunReturn)) + (days <= 0 ? ", today" : days === 1 ? ", tomorrow" : ", in " + days + " days") +
-        ". That is a little different from the birthday on the calendar.</p>";
+        (eso ? ". " + esc(X.solar()) : ". That is a little different from the birthday on the calendar.") + "</p>" + (dd ? esoBox([X.solar()]) : "");
     }
+    if (eso) h += '<p class="hint ms-miss">' + esc(X.NOTE) + "</p>";
     return h;
   }
 
@@ -388,6 +419,8 @@
   }
   function remembered() { try { return localStorage.getItem(WHO_KEY) || ""; } catch (e) { return ""; } }
   function remember(v) { try { localStorage.setItem(WHO_KEY, v); } catch (e) { /* a private window: nothing is kept */ } }
+  function savedLens() { try { return localStorage.getItem(LENS_KEY) === "eso" ? "eso" : "plain"; } catch (e) { return "plain"; } }
+  function keepLens(v) { try { localStorage.setItem(LENS_KEY, v); } catch (e) { /* nothing is kept */ } }
 
   function mount(cfg) {
     if (document.getElementById("my-sky")) return null;
@@ -396,7 +429,8 @@
     sec.innerHTML = '<h2 id="ms-h">My sky today</h2><div class="ms-top" data-ms-top></div><div class="ms-body" data-ms-body></div>';
     if (cfg && cfg.before && cfg.before.parentNode) cfg.before.parentNode.insertBefore(sec, cfg.before); else document.body.appendChild(sec);
     var top = sec.querySelector("[data-ms-top]"), body = sec.querySelector("[data-ms-body]");
-    var chart = null, who = "", lastPaint = 0, token = 0;
+    var chart = null, who = "", lastPaint = 0, token = 0, lastD = null, lens = savedLens();
+    sec.setAttribute("data-lens", lens);
 
     function options() {
       var list = savedPeople().map(function (p) { return { id: p.id, label: p.name, person: p }; });
@@ -414,7 +448,7 @@
         body.innerHTML = "";
         return;
       }
-      var cur = current(list), h = '<p class="ms-lede">Today&rsquo;s sky laid over your own three lights. A reflection, not a forecast.</p><div class="ms-who">';
+      var cur = current(list), h = '<p class="ms-lede">' + esc(lens === "eso" ? LEDE_ESO : LEDE_PLAIN) + '</p><div class="ms-who">';
       if (list.length > 1) {
         h += '<label>Whose sky <select data-ms-who>' + list.map(function (o) {
           return '<option value="' + esc(o.id) + '"' + (o === cur ? " selected" : "") + ">" + esc(o.label) + "</option>";
@@ -423,6 +457,10 @@
         h += '<p class="ms-one">For <strong>' + esc(cur.label) + "</strong></p>";
       }
       h += '<button type="button" class="act-btn ms-refresh" data-ms-refresh>Update now</button></div>';
+      h += '<div class="ms-lens" role="group" aria-label="Reading voice"><span class="ms-lens-l">Read it</span>' +
+        [["plain", "Plain"], ["eso", "Esoteric"]].map(function (k) {
+          return '<button type="button" class="ms-lens-b" data-ms-lens="' + k[0] + '" aria-pressed="' + (lens === k[0]) + '">' + k[1] + "</button>";
+        }).join("") + '</div><p class="hint ms-lens-h">' + esc(LENS_HINT) + ' <a href="https://www.lucistrust.org/" target="_blank" rel="noopener">Lucis Trust</a></p>';
       top.innerHTML = h;
     }
 
@@ -433,7 +471,7 @@
       body.setAttribute("aria-busy", "true");
       compute(cur.person, Date.now()).then(function (d) {
         if (mine !== token) return;
-        body.innerHTML = paint(d); lastPaint = d.now; body.removeAttribute("aria-busy");
+        lastD = d; body.innerHTML = paint(d, lens); lastPaint = d.now; body.removeAttribute("aria-busy");
       }).catch(function (e) {
         if (mine !== token) return;
         body.removeAttribute("aria-busy");
@@ -476,6 +514,16 @@
         .then(function () { lock(false); });
     });
     top.addEventListener("click", function (ev) {
+      var lb = ev.target.closest && ev.target.closest("[data-ms-lens]");
+      if (lb) {                                    /* Plain | Esoteric: repaint from the numbers already worked out */
+        var to = lb.getAttribute("data-ms-lens");
+        if (to !== lens) {
+          lens = to; keepLens(to); sec.setAttribute("data-lens", to);
+          paintTop(options());
+          if (lastD) body.innerHTML = paint(lastD, lens);
+        }
+        return;
+      }
       if (ev.target.closest("[data-ms-refresh]")) render(false);
     });
     document.addEventListener("visibilitychange", function () {

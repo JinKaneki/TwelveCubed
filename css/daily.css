@@ -678,7 +678,7 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
   --cm-sign: clamp(3.2rem, 11vh, 6.4rem); --cm-an: clamp(7rem, 27vh, 15rem); --cm-under: calc(var(--cm-sign) + 2.8rem); --cm-room: 10.8rem;
   position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; background: #000; color: #cfd8dc;
   padding: max(0.6rem, env(safe-area-inset-top)) max(0.8rem, env(safe-area-inset-right)) max(0.7rem, env(safe-area-inset-bottom)) max(0.8rem, env(safe-area-inset-left)); overflow: hidden; }
-.clockmode[data-mode="analog"] { --cm-under: calc(var(--cm-an) + 1.2rem); }
+.clockmode[data-mode="analog"], .clockmode[data-mode="clean"] { --cm-under: calc(var(--cm-an) + 1.2rem); }
 .clockmode[hidden] { display: none; }
 .cm-bar { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem 0.6rem; width: 100%; opacity: 0.9; }
 .cm-seg { display: inline-flex; border: 1px solid rgba(207, 216, 220, 0.3); border-radius: 999px; overflow: hidden; }
@@ -709,7 +709,7 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
 .clockmode .a-cap { fill: #ffa31a; }
 .cm-under { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .cm-time { display: flex; align-items: flex-start; justify-content: center; gap: clamp(0.4rem, 2.4vw, 1.4rem); color: var(--cm-o); }
-.cm-time[hidden], .cm-analog[hidden] { display: none; }
+.cm-time[hidden], .cm-analog[hidden], .cm-clean[hidden] { display: none; }
 .cm-slot { margin: 0; display: grid; justify-items: center; gap: 0.25rem; }
 .cm-sign { display: grid; justify-items: center; }
 .cm-sign svg { display: block; width: auto; height: var(--cm-sign); overflow: visible; filter: drop-shadow(0 0 4px var(--cm-glow)) drop-shadow(0 0 15px var(--cm-glow)); }
@@ -747,8 +747,36 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
 }
 @supports (width: 1cqw) {
   .clockmode[data-layout="side"] .astro-stage { width: min(50cqw, 100cqh); }
+  /* the three signs of the time must fit in what is left beside the dial (a signs is about 1.3 times as wide as it is tall), so on a narrow screen they shrink to fit */
+  .clockmode[data-layout="side"] { --cm-sign: min(clamp(2.6rem, 24dvh, 4.4rem), calc((100cqw - min(50cqw, 100cqh) - 8cqw - 1.4rem) / 3.7)); }
+  @media (min-height: 34rem) { .clockmode[data-layout="side"] { --cm-sign: min(clamp(3rem, 22dvh, 6.4rem), calc((100cqw - min(50cqw, 100cqh) - 8cqw - 1.4rem) / 3.7)); } }
 }
-.cm-lay .cm-ic, .cm-save .cm-ic { width: 1.1rem; height: 1.1rem; }
+.clockmode[data-layout="side"] .cm-time { max-width: 100%; min-width: 0; }
+.cm-lay .cm-ic, .cm-save .cm-ic, .cm-cel .cm-ic { width: 1.1rem; height: 1.1rem; }
+
+/* Clean analog: the dial, ticks, numbers and hands straight on the background, with no plaque, no picture and no frame. A soft dark shadow keeps it readable on the pictures. */
+.cm-clean { width: var(--cm-an); }
+.cm-clean svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 16px rgba(255, 150, 40, 0.16)); }
+.cc-tk { stroke: rgba(234, 241, 238, 0.6); stroke-width: 0.9; stroke-linecap: round; }
+.cc-tk5 { stroke: var(--cm-o); stroke-width: 2.4; }
+.cc-n { fill: #eaf1ee; font: 500 15px var(--text); font-variant-numeric: lining-nums; text-anchor: middle; }
+.cc-h, .cc-m { stroke: #eaf1ee; stroke-linecap: round; }
+.cc-h { stroke-width: 5; }
+.cc-m { stroke-width: 3.2; }
+.cc-s { stroke: var(--cm-o); stroke-width: 1.5; stroke-linecap: round; }
+.cc-cap { fill: var(--cm-o); }
+
+/* The Celestial clock button hides the dial: then the time (or the analog face) takes the room, centred. Rotate means nothing without the dial, so it steps aside. */
+.clockmode[data-dial="off"] .cm-dial, .clockmode[data-dial="off"] .cm-lay { display: none; }
+.clockmode[data-dial="off"] .cm-body, .clockmode[data-dial="off"][data-layout="side"] .cm-body { flex-direction: column; gap: 0; }
+.clockmode[data-dial="off"], .clockmode[data-dial="off"][data-layout="side"] { --cm-sign: clamp(3.6rem, 20vh, 7rem); --cm-an: min(88vw, 60vh); }
+.clockmode[data-dial="off"] .cm-num { font-size: clamp(1.05rem, 3.6vh, 1.8rem); }
+@supports (height: 1dvh) {
+  .clockmode[data-dial="off"], .clockmode[data-dial="off"][data-layout="side"] { --cm-sign: clamp(3.6rem, 20dvh, 7rem); --cm-an: min(88vw, 60dvh); }
+}
+@supports (width: 1cqw) {
+  .clockmode[data-dial="off"], .clockmode[data-dial="off"][data-layout="side"] { --cm-sign: min(28cqh, calc((100cqw - 8cqw - 1.4rem) / 3.8)); --cm-an: min(92cqw, 86cqh); }
+}
 .cm-save.is-done { background: var(--cm-o); color: var(--cm-ink); box-shadow: 0 0 0.8rem var(--cm-glow); }
 @media print { .cm-open, .clockmode { display: none; } }
 @media (orientation: landscape) and (max-height: 34rem) { .cm-lw { display: none; } .cm-bar { gap: 0.4rem; } }   /* a phone held sideways keeps the whole bar on one line: Rotate and Save show only their pictures */
