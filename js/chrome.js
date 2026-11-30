@@ -130,3 +130,14 @@
   }, { threshold: 0.35 });
   io.observe(fig);
 })();
+
+/* The esoteric sign notes (a closed drop-down) on the reading, pair and sign pages: added by js/esonotes.js, so the static pages are not edited. */
+(function () {
+  "use strict";
+  var b = document.body;
+  if (!b || !/\bpage-(read|pair|sign)\b/.test(b.className)) return;
+  var s = document.createElement("script");
+  s.src = (b.getAttribute("data-root") || "") + "js/esonotes.js";
+  s.async = true;
+  document.head.appendChild(s);
+})();
