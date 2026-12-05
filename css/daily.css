@@ -779,7 +779,7 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
 }
 .cm-save.is-done { background: var(--cm-o); color: var(--cm-ink); box-shadow: 0 0 0.8rem var(--cm-glow); }
 @media print { .cm-open, .clockmode { display: none; } }
-@media (orientation: landscape) and (max-height: 34rem) { .cm-lw { display: none; } .cm-bar { gap: 0.4rem; } }   /* a phone held sideways keeps the whole bar on one line: Rotate and Save show only their pictures */
+@media (orientation: landscape) and (max-height: 34rem) { .cm-lw, .cm-bgw { display: none; } .cm-bar { gap: 0.4rem; } .cm-seg button, .cm-b { padding: 0.5rem 0.62rem; font-size: 0.8rem; min-height: 2.3rem; } }   /* a phone held sideways keeps the whole bar on one line: Rotate and Save show only their pictures */
 @media (max-width: 30rem) {
   .cm-bar { gap: 0.4rem; }
   .cm-seg button, .cm-b { padding: 0.5rem 0.62rem; font-size: 0.8rem; min-height: 2.3rem; }
@@ -787,3 +787,53 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
   .cm-bgw, .cm-lw { display: none; }
   .cm-bgb .cm-ic { width: 1rem; height: 1rem; }
 }
+
+/* ---------------------------------------------------------------- R45: Nautical clock mode, and the list of backgrounds */
+.cm-b, .cm-seg button { touch-action: manipulation; }
+.cm-naut { width: var(--cm-nw, 12rem); display: flex; flex-direction: column; align-items: center; }
+.cm-naut[hidden] { display: none; }
+.cm-naut svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 18px rgba(255, 150, 40, 0.14)); }
+.cm-bells { margin: 0.45rem 0 0; min-height: 1.3em; width: max-content; max-width: 94vw; text-align: center; font: italic 400 clamp(0.88rem, 2.3vh, 1.08rem)/1.3 var(--display, Georgia, serif); letter-spacing: 0.03em; color: #f1dfa8; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+/* the clock is 300 wide and 370 high (1.233 times as high as it is wide); the dial over it takes what is left */
+.clockmode[data-mode="nautical"] { --cm-nw: min(calc(var(--cm-an) * 1.25), 92vw); --cm-under: calc(var(--cm-nw) * 1.234 + 3.1rem); }
+.clockmode[data-mode="nautical"][data-layout="side"] { --cm-nw: min(calc((100vh - 8.4rem) / 1.234), 40vw); }
+.clockmode[data-mode="nautical"][data-dial="off"], .clockmode[data-mode="nautical"][data-dial="off"][data-layout="side"] { --cm-nw: min(calc((100vh - 8.4rem) / 1.234), 92vw); }
+@supports (width: 1cqw) {
+  .clockmode[data-mode="nautical"][data-layout="side"] { --cm-nw: min(calc((100cqh - 2.2rem) / 1.234), 42cqw); }
+  .clockmode[data-mode="nautical"][data-dial="off"], .clockmode[data-mode="nautical"][data-dial="off"][data-layout="side"] { --cm-nw: min(calc((100cqh - 2.2rem) / 1.234), 94cqw); }
+}
+/* the Background button and the little list button beside it are one joined pair */
+.cm-split { display: inline-flex; }
+.cm-split .cm-bgb { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cm-split .cm-bgl { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; padding-left: 0.55rem; padding-right: 0.65rem; }
+.cm-bgl .cm-ic { width: 1.1rem; height: 1.1rem; }
+.cm-bgl[aria-expanded="true"] { background: rgba(207, 216, 220, 0.22); }
+.cm-bglist { position: absolute; z-index: 5; margin: 0; padding: 0.3rem; list-style: none; min-width: 12rem; max-width: calc(100% - 1rem); overflow-y: auto; overscroll-behavior: contain;
+  background: rgba(8, 12, 16, 0.95); border: 1px solid rgba(207, 216, 220, 0.35); border-radius: 0.8rem; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.cm-bglist[hidden] { display: none; }
+.cm-bglist li { position: relative; padding: 0.62rem 0.9rem 0.62rem 2.1rem; border-radius: 0.5rem; font: 400 0.92rem/1.2 var(--text); color: #dfe8eb; cursor: pointer; touch-action: manipulation; }
+.cm-bglist li::before { content: ""; position: absolute; left: 0.85rem; top: 50%; width: 0.72rem; height: 0.72rem; margin-top: -0.36rem; border-radius: 50%; border: 1px solid rgba(207, 216, 220, 0.5); }
+.cm-bglist li[aria-selected="true"] { color: var(--cm-oh); font-weight: 600; }
+.cm-bglist li[aria-selected="true"]::before { background: var(--cm-o); border-color: var(--cm-o); box-shadow: 0 0 0.5rem var(--cm-glow); }
+.cm-bglist li:hover { background: rgba(255, 163, 26, 0.16); }
+.cm-bglist li:focus-visible { outline: 2px solid var(--cm-o); outline-offset: -2px; background: rgba(255, 163, 26, 0.16); }
+@media (prefers-reduced-motion: reduce) { .cm-naut svg { filter: none; } }
+/* the date line (and the saved picture, which is drawn from it) is a little smaller on a phone */
+@media (max-width: 30rem) { .cm-date { font-size: 0.74rem; letter-spacing: 0.02em; } .cm-note { font-size: 0.72rem; } .cm-bells { font-size: 0.86rem; } }
+@media (orientation: landscape) and (max-height: 34rem) { .cm-date { font-size: 0.74rem; letter-spacing: 0.02em; } }
+
+/* ---------------------------------------------------------------- R44: the festival moon in the Moon calendar (js/festival.js) */
+.mc-fest { margin: 0.8rem 0 1.1rem; border-top: 1px dashed var(--rule); border-bottom: 1px dashed var(--rule); }
+.mc-fest[hidden] { display: none; }
+.mc-fest > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 0.5rem; padding: 0.6rem 0; font: italic 400 1.05rem/1.4 var(--display); color: var(--rota-ink); }
+.mc-fest > summary::-webkit-details-marker { display: none; }
+.mc-fest > summary::before { content: "+"; display: inline-block; width: 1em; text-align: center; font-style: normal; flex: none; }
+.mc-fest[open] > summary::before { content: "\2212"; }
+.mc-fest > summary:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; border-radius: 0.2rem; }
+.mc-fest .mc-fn { margin: 0.1rem 0 1.1rem; padding-left: 0.85rem; border-left: 3px solid var(--rota); }
+.mc-fest .mc-fn h4 { margin: 0 0 0.3rem; font: 600 1rem/1.35 var(--text); letter-spacing: 0; text-transform: none; color: var(--paper); }
+.mc-fest .mc-fn h4 small { margin-left: 0.4rem; font-weight: 400; color: var(--paper-dim); }
+.mc-fest .mc-fn p { margin: 0 0 0.45rem; font-size: 0.96rem; line-height: 1.55; color: var(--paper); }
+.mc-fest .mc-fn a { color: var(--rota-ink); }
+.mc-fest p.mc-fn-note { margin: 0 0 0.8rem; font-size: 0.8rem; line-height: 1.5; color: var(--paper-faint); }
+@media print { .mc-fest { display: none; } }

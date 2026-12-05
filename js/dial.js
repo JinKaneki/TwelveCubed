@@ -123,6 +123,7 @@
       spinning = on;
       spinBtn.setAttribute("aria-pressed", on ? "true" : "false");
       spinBtn.querySelector(".lbl").textContent = on ? "Pause the wheel" : "Turn the wheel";
+      document.documentElement.setAttribute("data-wheel", on ? "on" : "off");     /* the Know Thyself wheel on the home page turns with this one */
       cancelAnimationFrame(raf);
       if (on) { glide++; last = performance.now(); raf = requestAnimationFrame(tick); }
       else applyRot();
@@ -322,6 +323,7 @@
     paint();
 
     return {
+      spin: function (on) { leaveToday(false); setSpin(!!on); },        /* the home page starts the wheel turning, by chance (js/home.js) */
       get: function () { return Object.assign({}, sel); },
       /* Set any of sun / moon / rising; pass "" to clear one. Does not call onChange. */
       set: function (next) {

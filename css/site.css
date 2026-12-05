@@ -1512,7 +1512,7 @@ html { scroll-padding-top: 5rem; }
 .horus .horus-night { filter: drop-shadow(0 0 22px rgba(98, 130, 255, 0.34)); }
 .horus .horus-day { display: none; }
 :root[data-theme="light"] .horus .horus-night { display: none; }
-@media (max-width: 40rem) { .horus { width: calc((100% - 2 * var(--gutter, 1.2rem)) * 0.8); } }      /* a little smaller on a phone */
+@media (max-width: 40rem) { .horus { width: calc((100% - 2 * var(--gutter, 1.2rem)) * 0.7); } }      /* a little smaller on a phone (0.8 until R45) */
 :root[data-theme="light"] .horus .horus-day { display: block; filter: drop-shadow(0 6px 14px rgba(8, 16, 74, 0.16)); }
 
 /* ---- R39: Cabinet pictures drawn in dark lines on a clear ground sit on the warm paper, like the Egyptian pictures on About ---- */
@@ -1548,6 +1548,31 @@ html { scroll-padding-top: 5rem; }
   .kl-maat { width: 11.6em; margin: 0.6em 0 0; }
   .kl-ankh { height: 23em; }
 }
+/* R45: Know Thyself. The round chart between the sky and the Eye of Horus; the two jackals look at each other across it as Ma'at does across the ankh, and on a phone they lie
+   under it. The wheel turns, very slowly, while the Turn the wheel button of the dial is on (js/dial.js sets data-wheel="on" on the page; it is paused, not reset, when that is off). */
+.knowself { --kt-glow: rgba(255, 166, 38, 0.34); width: 100%; margin: clamp(2.4rem, 6vw, 4.4rem) 0 clamp(1.4rem, 4vw, 2.4rem); padding: 0 var(--gutter, 1.2rem); text-align: center; }
+:root[data-theme="light"] .knowself { --kt-glow: rgba(173, 97, 0, 0.26); }
+.knowself .kt-title { margin: 0 0 0.7em; font: italic 400 clamp(1.5rem, 4.4vw, 2.1rem)/1.15 var(--display); letter-spacing: 0.05em; color: var(--rota-ink); text-shadow: 0 0 1em var(--rota-glow); text-transform: none; }
+.kt-frame { --kt-e: clamp(5px, calc((100vw - 2 * var(--gutter, 1.2rem)) / 87), 17px); display: flex; align-items: flex-end; justify-content: space-between; width: calc(87 * var(--kt-e)); max-width: 100%; margin: 0 auto; }
+.kt-jackal { flex: none; display: block; width: calc(23 * var(--kt-e)); height: auto; margin: 0 calc(0.2 * var(--kt-e)) calc(1.6 * var(--kt-e)); pointer-events: none; }
+.kt-jackal-l { transform: scaleX(-1); }      /* the picture looks to the left, so the left one is turned to look at the wheel */
+.kt-jackal.kt-night { filter: drop-shadow(0 0 calc(0.9 * var(--kt-e)) var(--kt-glow)); }
+.kt-wheel { flex: 1 1 auto; min-width: 0; max-width: calc(40 * var(--kt-e)); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 calc(2.6 * var(--kt-e)) var(--kt-glow), 0 0 0 1px var(--kt-glow); }
+.kt-wheel img { display: block; width: 100%; height: auto; border-radius: 50%; animation: tc-spin 240s linear infinite; animation-play-state: paused; will-change: transform; }
+html[data-wheel="on"] .kt-wheel img { animation-play-state: running; }
+.knowself .kt-day { display: none; }
+:root[data-theme="light"] .knowself .kt-night { display: none; }
+:root[data-theme="light"] .knowself .kt-day { display: block; filter: drop-shadow(0 0.2em 0.5em rgba(8, 16, 74, 0.2)); }
+.kt-rule { position: relative; width: min(40rem, calc(100% - 2 * var(--gutter, 1.2rem))); height: 1px; margin: clamp(2.2rem, 6vw, 3.6rem) auto 0; border: 0; background: linear-gradient(90deg, transparent, var(--rota-ink) 18%, var(--rota-ink) 82%, transparent); opacity: 0.75; }
+.kt-rule::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.62rem; height: 0.62rem; margin: -0.31rem 0 0 -0.31rem; transform: rotate(45deg); background: var(--ground); border: 1px solid var(--rota-ink); }
+@media (max-width: 40rem) {
+  .kt-frame { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0.2rem 0.6rem; width: 100%; }
+  .kt-wheel { grid-column: 1 / -1; order: -1; width: min(100%, 28rem); max-width: none; margin: 0 auto 0.6rem; }
+  .kt-jackal { width: 100%; max-width: 12.5rem; margin: 0; justify-self: center; }
+  .kt-jackal-l { justify-self: end; } .kt-jackal-r { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { .kt-wheel img { animation: none; } }
+@media print { .kt-wheel img { animation: none; } }
 /* the two eyes of Horus on About: the picture and its mirror, facing each other (on the paper plaque like the other pictures of that page) */
 .about-page .egy-eyes { max-width: 40rem; }
 .egy-eyes .eyes-row { display: flex; align-items: center; justify-content: center; gap: clamp(0.4rem, 3vw, 1.6rem); }
@@ -1614,3 +1639,47 @@ html { scroll-padding-top: 5rem; }
 .ray-table td + td { padding-right: 1rem; }
 .eso-sec .eso-n p.eso-f a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--rule-strong); }
 .eso-sec .eso-n p.eso-f a:hover { color: var(--rota-ink); border-bottom-color: var(--rota); }
+
+/* ---------------------------------------------------------------- R43: the Twelve Labours pages (petals/twelve-labours) */
+.labour-table td .gl { width: 1.05em; height: 1.05em; vertical-align: -0.14em; margin-right: 0.3rem; }
+.labour-table th[scope="row"] a { text-decoration: none; border-bottom: 1px solid var(--rule); }
+.labour-page .moon-facts dd a { text-decoration: none; border-bottom: 1px solid var(--rule-strong); }
+.labour-page .moon-facts dd a:hover { border-bottom-color: var(--rota); }
+.labour-page .prose h2 { margin-top: 1.6rem; }
+
+/* ---------------------------------------------------------------- R44: the Esoteric Psychology page (petals/esoteric-psychology) */
+.psy-fig { margin: 1.6rem 0 2rem; max-width: 36rem; }
+.psy-fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.psy-fig .psy-b { fill: var(--wash-faint); stroke: var(--rule-strong); stroke-width: 1.4; }
+.psy-fig .psy-soul { stroke: var(--rota); }
+.psy-fig .psy-in { fill: var(--wash); }
+.psy-fig text { fill: var(--paper); font-family: var(--text); }
+.psy-fig .psy-h { font-size: 19px; font-weight: 600; }
+.psy-fig .psy-h2 { font-size: 16px; font-weight: 600; }
+.psy-fig .psy-s { font-size: 13px; fill: var(--paper-dim); }
+.psy-fig .psy-r { font-size: 12.5px; font-style: italic; fill: var(--paper-dim); }
+.psy-fig figcaption { margin-top: 0.6rem; font-size: 0.88rem; color: var(--paper-dim); }
+.psy-layers { max-width: var(--measure, 40rem); margin: 0 0 2rem; }
+.psy-layer { margin: 0 0 1.6rem; padding-left: 0.95rem; border-left: 3px solid var(--rota); }
+.psy-layer h3 { font: 400 1.35rem/1.35 var(--display); margin: 0 0 0.3rem; }
+.psy-layer p { margin: 0 0 0.6rem; line-height: 1.6; }
+.psy-layer p.psy-q { margin: 0.7rem 0 0.2rem; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper-dim); }
+.psy-layer ul { margin: 0 0 0.7rem; padding-left: 1.2rem; }
+.psy-layer li { margin-bottom: 0.3rem; line-height: 1.55; }
+.psy-layer p.psy-site { margin: 0; font-size: 0.93rem; color: var(--paper-dim); }
+.psy-table th[scope="row"] { white-space: nowrap; vertical-align: top; }
+.psy-table th[scope="row"] a { text-decoration: none; border-bottom: 1px solid var(--rule-strong); font-variant-numeric: lining-nums; }
+.psy-table .psy-rn { display: block; margin-top: 0.15rem; font-size: 0.82rem; font-weight: 400; color: var(--paper-dim); white-space: normal; }
+.psy-table td { vertical-align: top; padding-right: 1rem; line-height: 1.5; min-width: 11rem; }
+.psy-steps { padding-left: 1.3rem; }
+.psy-steps li { margin-bottom: 0.6rem; line-height: 1.6; }
+@media print { .psy-fig { break-inside: avoid; } }
+@media (max-width: 40rem) {   /* a phone: each ray becomes a small card, so the three columns stack instead of scrolling sideways */
+  .psy-table, .psy-table tbody, .psy-table tr, .psy-table th, .psy-table td { display: block; }
+  .psy-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .psy-table tr { margin: 0 0 1rem; padding: 0.7rem 0.85rem 0.3rem; border: 1px solid var(--rule); border-radius: 0.4rem; background: var(--wash-faint); }
+  .psy-table th[scope="row"] { padding: 0 0 0.4rem; border: 0; white-space: normal; }
+  .psy-table .psy-rn { display: inline; margin-left: 0.35rem; font-size: 0.9rem; }
+  .psy-table td { min-width: 0; padding: 0 0 0.55rem; border: 0; }
+  .psy-table td::before { content: attr(data-label); display: block; font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper-dim); }
+}

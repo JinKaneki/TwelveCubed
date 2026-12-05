@@ -44,6 +44,7 @@
       var more = [];
       if (!window.TCWheel) more.push(loadScript("js/chartwheel.js").catch(function () { /* optional */ }));
       if (!window.TCEso) more.push(loadScript("js/esoteric.js").catch(function () { /* optional */ }));
+      if (!window.TCFestival) more.push(loadScript("js/festival.js").catch(function () { /* optional */ }));
       return Promise.all(more);
     });
     libs.catch(function () { libs = null; });
@@ -322,6 +323,22 @@
     return l.length ? '<details class="ms-eso"><summary>Esoteric lens</summary>' + l.map(function (t) { return '<p class="ms-eline">' + esc(t) + "</p>"; }).join("") + "</details>" : "";
   }
 
+  /* the festival moon, in the esoteric voice (js/festival.js): the full moon just past, if it was within the last day and a half, and the next one.
+     Lucis Trust names a full moon by the Sun's sign, so the Moon is in the opposite sign; the lines say so. Plain strings: the caller escapes them. */
+  function festLines(now) {
+    var F = window.TCFestival, out = [], r;
+    if (!F) return out;
+    try { r = F.around(now); } catch (e) { return out; }
+    function stamp(i) { var m = Math.round(i.ms / 60000) * 60000; return dayShort(m) + " at " + clock(m); }      /* to the nearest minute, as the Moon calendar shows it */
+    if (r.kept) out.push("The full moon was on " + stamp(r.kept) + ". " + F.signsLine(r.kept) + " " + F.festivalLine(r.kept) + (F.twinLine(r.kept) ? " " + F.twinLine(r.kept) : ""));
+    if (r.next) {
+      var i = r.next;
+      if (r.kept) out.push("The next full moon is on " + stamp(i) + ": " + F.label(i) + ".");
+      else out.push("The next full moon is on " + stamp(i) + ". " + F.signsLine(i) + " " + F.festivalLine(i) + (F.twinLine(i) ? " " + F.twinLine(i) : "") + " " + F.labourLine(i));
+    }
+    return out;
+  }
+
   /* lens: "plain" (the everyday reading, each part with a closed Esoteric lens drop-down) or "eso" (every part re-read in the esoteric voice) */
   function paint(d, lens) {
     var X = window.TCEso, eso = lens === "eso" && !!X, dd = lens !== "eso" && !!X;
@@ -346,11 +363,11 @@
     var sunLines = [sunLine], moonLines = [litLine, houseLine, ingLine, nextLine].filter(Boolean), sunBox = "", moonBox = "";
     if (X) {
       var sunE = [X.sunSign(d.sun.sign), X.cross(d.sun.sign), X.sunHouse(d.sunHouse, HOUSE[d.sunHouse])];
-      var moonE = [X.moonPhase(mi.name), X.moonSign(d.moon.sign), X.moonHouse(d.moonHouse, HOUSE[d.moonHouse])];
+      var moonE = [X.moonPhase(mi.name), X.moonSign(d.moon.sign), X.moonHouse(d.moonHouse, HOUSE[d.moonHouse])], festE = festLines(now);
       if (eso) {
         sunLines = sunE;
-        moonLines = [litLine + " " + moonE[0], moonE[1], moonE[2], ingLine, nextLine].filter(Boolean);
-      } else { sunBox = esoBox(sunE); moonBox = esoBox(moonE); }
+        moonLines = [litLine + " " + moonE[0], moonE[1], moonE[2], ingLine, nextLine].concat(festE).filter(Boolean);
+      } else { sunBox = esoBox(sunE); moonBox = esoBox(moonE.concat(festE)); }
     }
     h += '<div class="ms-now">' +
       '<div class="ms-card"><h3>The Sun today</h3><p class="ms-big">' + TC.glyph(d.sun.sign) + "<span>" + d.sun.sign + '</span> <span class="hint">' + E.dm(d.sun.lon) + "</span></p>" +

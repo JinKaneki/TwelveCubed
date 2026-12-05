@@ -270,6 +270,7 @@
       "</div>" +
       '<h3 class="mc-title" data-mc-title aria-live="polite"></h3>' +
       '<p class="mc-zone" data-mc-zone></p>' +
+      '<details class="mc-fest" data-mc-fest hidden></details>' +
       '<div class="mc-gridwrap"><table class="mc-grid"><caption class="mc-cap" data-mc-cap></caption><thead><tr>' +
         WEEK.map(function (w) { return '<th scope="col">' + w + "</th>"; }).join("") + "</tr></thead><tbody data-mc-body></tbody></table></div>" +
       '<ul class="mc-key" aria-label="Key">' +
@@ -298,6 +299,30 @@
     function dayLabel(day) {
       var dt = new Date(Date.UTC(st.y, st.m, day.d)), wd = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(dt);
       return wd + " " + day.d + " " + months[st.m] + " " + st.y;
+    }
+
+    /* The festival moon (js/festival.js): the full moon of the month shown, named by the Sun's sign as Lucis Trust names it, with the festival it keeps.
+       A closed drop-down, like every esoteric note on the site; it starts open if the reader chose the Esoteric voice on My sky today (localStorage tc_lens). */
+    var festBox = $("[data-mc-fest]"), festAsked = false;
+    function lensOn() { try { return localStorage.getItem("tc_lens") === "eso"; } catch (e) { return false; } }
+    function paintFest(model) {
+      var F = window.TCFestival;
+      if (!F) {
+        if (!festAsked) { festAsked = true; loadScript("js/festival.js", function () { return window.TCFestival; }).then(function () { if (st.model) paintFest(st.model); }, function () { /* an extra: the calendar stands without it */ }); }
+        return;
+      }
+      var fulls = model.events.filter(function (e) { return e.type === "phase" && e.quarter === 2; });
+      if (!fulls.length) { festBox.hidden = true; return; }
+      var wasOpen = festBox.open, html = "", infos = fulls.map(function (e) { return { e: e, i: F.at(e.ms) }; });
+      infos.forEach(function (o) {
+        var when = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: model.tz }).format(new Date(o.e.ms)) + ", " + hhmm(o.e.ms, model.tz), lab = F.labour(o.i, BASE);
+        html += '<div class="mc-fn"><h4>' + esc(F.headline(o.i)) + ' <small>' + esc(when) + "</small></h4><p>" + esc(F.signsLine(o.i)) + "</p><p>" + esc(F.festivalLine(o.i)) +
+          (F.twinLine(o.i) ? " " + esc(F.twinLine(o.i)) : "") + '</p><p>The labour of ' + esc(o.i.key) + ' is <a href="' + esc(lab.href) + '">' + esc(lab.title) + "</a>, and it trains " + esc(lab.phrase) + ": a way into the month.</p></div>";
+      });
+      festBox.innerHTML = "<summary>The festival moon: " + infos.map(function (o) { return esc(F.label(o.i)); }).join(" and ") + "</summary>" + html + '<p class="mc-fn-note">' + esc(F.NOTE) + "</p>";
+      festBox.hidden = false;
+      if (wasOpen || (!festBox.hasAttribute("data-seen") && lensOn())) festBox.open = true;
+      festBox.setAttribute("data-seen", "1");
     }
 
     function eventHtml(e) {
@@ -348,6 +373,7 @@
         cur += day.events.length;
       });
       el.events.innerHTML = html;
+      paintFest(model);
       el.sum.textContent = "Every event this month, in order (" + cur + ")";
       if (window.matchMedia && window.matchMedia("(max-width: 48rem)").matches) el.list.setAttribute("open", ""); else el.list.removeAttribute("open");
       el.fine.innerHTML = "Tropical zodiac; apparent geocentric positions from astronomy-engine. Times are exact to the minute. The Moon is drawn at noon of each day, and at the exact moment on the day of a New, First Quarter, Full or Last Quarter Moon. Conjunction, square and opposition to the Sun are the four phases, so only her sextile and trine to the Sun are listed. An eclipse is shown on the day of its greatest eclipse; a solar eclipse is found for the whole Earth, so whether you can see it from where you live depends on the path of the shadow, and a total or annular one is seen only along a narrow track. <a href=\"../about.html#how-calculated\">How the sky is calculated</a>.";

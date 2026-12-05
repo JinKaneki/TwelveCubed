@@ -758,9 +758,11 @@ var ORN = (function () {
 
 /* R38/R39: Clock mode. One full-screen, dark clock like a desk or bedside clock: the celestial clock (the same live instrument as the page, lifted into
    the overlay and put back on close) with the time under it, and the screen kept on while it is open (window.TCWake). Under the dial there are
-   three choices, as on the page: My clock and UTC show the Cistercian time on one line (hours, minutes, seconds); Analog shows the analog face
-   (the Buddha one) on this device's clock. The dial itself always keeps UTC. The ground is pure black (OLED) by default, and the Background button
-   steps through the pictures listed in BGS below. A fourth choice, Clean, is an analog face with no plaque and no picture, only the ticks, the numbers and the
+   four choices, as on the page: My clock and UTC show the Cistercian time on one line (hours, minutes, seconds); Analog shows the analog face
+   (the Buddha one) on this device's clock. Nautical is a ship's brass clock on this device's clock, with a pendulum that swings once every two seconds
+   and the ship's bells (one bell for each half hour of a four-hour watch). The dial itself always keeps UTC. The ground is pure black (OLED) by default, and the
+   Background button steps through the pictures listed in BGS below (pressed twice, or by the little list button beside it, it opens the list of all of them).
+   The last choice, Clean, is an analog face with no plaque and no picture, only the ticks, the numbers and the
    hands drawn straight on the background, and the Celestial clock button hides the dial altogether so that the time (or the analog face) fills the screen.
    Choices are remembered on this device. Nothing is sent anywhere.
    To add a background: put the picture in img/ (or daily/img/) and add one line to BGS; nothing else needs to change. */
@@ -776,7 +778,21 @@ var ORN = (function () {
     { id: "blossom", name: "Blossom branch", img: "img/peaceful-desktop.jpg", tall: "img/peaceful-mobile.jpg", pos: "50% 50%", tallPos: "72% 30%", shade: 0.5 },
     /* "tall" is the picture made for a phone held upright (it is used whenever the screen is taller than wide) */
     { id: "chameleon", name: "Chameleon", img: "img/clock-chameleon.jpg", tall: "img/clock-chameleon-mobile.jpg", pos: "50% 50%", shade: 0.42 },    /* photo: David Clode, Unsplash */
-    { id: "symbols", name: "Symbols", img: "img/clock-symbols.jpg", tall: "img/clock-symbols-mobile.jpg", pos: "50% 50%", shade: 0.62 }
+    { id: "sunset", name: "Sunset", img: "img/clock-sunset.jpg", tall: "img/clock-sunset-mobile.jpg", pos: "50% 50%", tallPos: "52% 50%", shade: 0.66 },   /* cranes at sunset (desktop, Carmit Shalev, Pexels), an eagle at sunset (phone, Mohd Ayoub Nayiak, Pexels) */
+    { id: "sapphire", name: "Sapphire", img: "img/clock-sapphire.jpg", tall: "img/clock-sapphire-mobile.jpg", pos: "50% 50%", shade: 0.3 },
+    { id: "symbols", name: "Symbols", img: "img/clock-symbols.jpg", tall: "img/clock-symbols-mobile.jpg", pos: "50% 50%", shade: 0.62 },
+    { id: "tiwanaku", name: "Tiwanaku", img: "img/clock-tiwanaku.jpg", tall: "img/clock-tiwanaku-ponce-mobile.jpg", pos: "50% 50%", shade: 0.56 },     /* the carved stone figures at Tiwanaku, Bolivia (the Ponce monolith on a phone) */
+    { id: "glass", name: "Stained glass", img: "img/clock-glass.jpg", tall: "img/clock-glass-mobile.webp", pos: "50% 50%", shade: 0.58 },         /* the zodiac dome in glass and lead, Haarlem (signed Bierenbroodspot) */
+    /* one picture for the phone and the desktop alike (no "tall") */
+    { id: "island", name: "Island", img: "img/clock-island.jpg", pos: "50% 50%", shade: 0.42 },                                                    /* an island in a reef seen from the air (the corner mark of the source picture is cropped off) */
+    { id: "almudena", name: "Almudena dome", img: "img/clock-almudena.jpg", pos: "50% 50%", shade: 0.62 },                                           /* the painted star ceiling of the cathedral, Madrid */
+    { id: "giza", name: "Giza", img: "img/clock-giza.jpg", pos: "50% 55%", shade: 0.64 },                                                          /* the pyramids of Giza */
+    /* pictures he supplied (anime and book art, by their own artists; a phone version and a desktop version of each, except the Alchemist, where one picture serves both) */
+    { id: "goku", name: "Goku", img: "img/clock-goku.jpg", tall: "img/clock-goku-mobile.jpg", pos: "50% 50%", shade: 0.32 },
+    { id: "nika", name: "Nika", img: "img/clock-nika.jpg", tall: "img/clock-nika-mobile.jpg", pos: "50% 50%", shade: 0.3 },
+    { id: "fireforce", name: "Fire Force", img: "img/clock-fireforce.jpg", tall: "img/clock-fireforce-mobile.jpg", pos: "50% 52%", shade: 0.62 },
+    { id: "alchemist", name: "The Alchemist", img: "img/clock-alchemist.jpg", pos: "50% 45%", shade: 0.58 },
+    { id: "mononoke", name: "Mononoke", img: "img/clock-mononoke.jpg", tall: "img/clock-mononoke-mobile.jpg", pos: "50% 50%", shade: 0.3 }
   ];
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -785,10 +801,10 @@ var ORN = (function () {
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
 
   var faceSrc = document.querySelector("[data-analog]"), canAnalog = !!faceSrc;
-  var open = false, root = null, dial = null, noteEl = null, dateEl = null, readEl = null, timeEl = null, anEl = null, cleanEl = null, stage = null, home = null, prevFocus = null, lastMin = -1;
-  var hands = {}, chands = {}, dialOn = store(CKEY) !== "0", tall = window.matchMedia ? window.matchMedia("(max-aspect-ratio: 1/1)") : null;
+  var open = false, root = null, dial = null, noteEl = null, dateEl = null, readEl = null, timeEl = null, anEl = null, cleanEl = null, natEl = null, stage = null, home = null, prevFocus = null, lastMin = -1;
+  var hands = {}, chands = {}, nt = {}, bellEl = null, bellLast = "", listEl = null, listOpen = false, bgTimer = 0, dialOn = store(CKEY) !== "0", tall = window.matchMedia ? window.matchMedia("(max-aspect-ratio: 1/1)") : null;
   var mode = store(ZKEY), dim = store(DKEY) === "1", slots = {}, lastLine = "", bg = 0;
-  mode = mode === "utc" || mode === "clean" || (mode === "analog" && canAnalog) ? mode : "local";
+  mode = mode === "utc" || mode === "clean" || mode === "nautical" || (mode === "analog" && canAnalog) ? mode : "local";
   (function () { var b = store(BKEY); for (var i = 0; i < BGS.length; i++) if (BGS[i].id === b) bg = i; })();
   function zone() { return mode === "utc" ? "utc" : "local"; }
 
@@ -832,6 +848,76 @@ var ORN = (function () {
       '<g data-an="s"><line class="cc-s" x1="0" y1="16" x2="0" y2="-80"/></g><circle class="cc-cap" r="4.4"/></svg>';
   }
 
+
+  /* Nautical: a ship's wheel on an anchor, in glass. The clock is the wheel (eight spokes, their turned handles reaching out past the rim), the crown of the anchor is
+     above it and the curve of its arms with the two flukes below, and the pendulum hangs from the lowest handle and swings in that curve. It is drawn like the Clean
+     clock: clear glass with a thin white edge, white numbers and hands, orange for the rim, the hour ticks, the second hand and the bob. The pendulum swings once every
+     two seconds (it is in the middle on every whole second, when the second hand steps). Drawn with plain attributes only, so that the same SVG can be turned into a
+     picture when the Save button is pressed (js/skysave.js). */
+  function nautFace() {
+    var s = '<svg viewBox="0 0 300 370" role="img" aria-label="Nautical clock: a ship\'s wheel on an anchor, with a swinging pendulum" focusable="false" data-nt>', i, a, r0, r1, g;
+    var OR = "#ffa31a", WH = "#eaf1ee", EDGE = "rgba(255,255,255,0.62)";
+    s += '<defs>' +
+      '<linearGradient id="nt-gl" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="270" y2="370"><stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".05"/><stop offset="1" stop-color="#ffffff" stop-opacity=".14"/></linearGradient>' +
+      '<radialGradient id="nt-lens" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="#0a1426" stop-opacity=".34"/><stop offset="1" stop-color="#030812" stop-opacity=".56"/></radialGradient>' +
+      '<linearGradient id="nt-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".2"/><stop offset=".42" stop-color="#ffffff" stop-opacity=".03"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>' +
+      '<radialGradient id="nt-bob" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff" stop-opacity=".5"/><stop offset=".5" stop-color="#ffd48a" stop-opacity=".16"/><stop offset="1" stop-color="#ffa31a" stop-opacity=".22"/></radialGradient>' +
+      '</defs>';
+    /* the anchor: the crown above the wheel, and the arms below it, curved like a bowl, with a barbed fluke on each */
+    s += '<g fill="url(#nt-gl)" stroke="' + EDGE + '" stroke-width="1.1" stroke-linejoin="round">' +
+      '<path d="M150 4L214 56H86Z"/>' +
+      '<path d="M54 248L90 300L74 300A76 36 0 0 0 144 335.89L144 258L156 258L156 335.89A76 36 0 0 0 226 300L210 300L246 248L270 300L254 300A104 62 0 0 1 46 300L30 300Z"/></g>' +
+      '<path d="M150 20L196 53H104Z" fill="none" stroke="' + OR + '" stroke-width="1" stroke-opacity=".85" stroke-linejoin="round"/>' +
+      '<path d="M74 300A76 36 0 0 0 144 335.89M156 335.89A76 36 0 0 0 226 300" fill="none" stroke="' + OR + '" stroke-width=".9" stroke-opacity=".55"/>';
+    /* the eight handles of the wheel, turned like little bottles: a neck, a swelling, a rounded end */
+    s += '<g fill="url(#nt-gl)" stroke="' + EDGE + '" stroke-width="1" stroke-linejoin="round">';
+    for (i = 0; i < 8; i++) s += '<path transform="translate(150 140) rotate(' + (i * 45) + ')" d="M-3 -80L-3 -91C-9 -95 -9 -108 -4.4 -114Q0 -118 4.4 -114C9 -108 9 -95 3 -91L3 -80Z"/>';
+    s += '</g><g stroke="' + OR + '" stroke-width="1.5" stroke-linecap="round">';
+    for (i = 0; i < 8; i++) s += '<path transform="translate(150 140) rotate(' + (i * 45) + ')" d="M-3.4 -92.5H3.4"/>';
+    s += '</g>';
+    /* the rim and the face: glass, a little dark behind the numbers */
+    s += '<circle cx="150" cy="140" r="80" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="8"/>' +
+      '<circle cx="150" cy="140" r="84" fill="none" stroke="' + EDGE + '" stroke-width="1.1"/>' +
+      '<circle cx="150" cy="140" r="76" fill="url(#nt-lens)" stroke="' + OR + '" stroke-width="1.6"/>' +
+      '<path d="M96 96A64 64 0 0 1 140 74" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>';
+    g = '<g stroke-linecap="round">';
+    for (i = 0; i < 60; i++) {
+      a = i * Math.PI / 30; r0 = i % 5 === 0 ? 60 : 66; r1 = 72;
+      g += '<line x1="' + (150 + Math.sin(a) * r0).toFixed(2) + '" y1="' + (140 - Math.cos(a) * r0).toFixed(2) + '" x2="' + (150 + Math.sin(a) * r1).toFixed(2) + '" y2="' + (140 - Math.cos(a) * r1).toFixed(2) +
+        '" stroke="' + (i % 5 === 0 ? OR : "rgba(234,241,238,0.6)") + '" stroke-width="' + (i % 5 === 0 ? 2.4 : 0.9) + '"/>';
+    }
+    s += g + '</g>';
+    for (i = 1; i <= 12; i++) {
+      a = i * Math.PI / 6;
+      s += '<text x="' + (150 + Math.sin(a) * 45).toFixed(2) + '" y="' + (140 - Math.cos(a) * 45).toFixed(2) + '" dy=".36em" text-anchor="middle" font-family="Literata, Georgia, serif" font-size="16" font-weight="500" fill="' + WH + '">' + i + '</text>';
+    }
+    /* the hands: white, and the second hand orange, as on the Clean clock */
+    s += '<g transform="translate(150 140)">' +
+      '<g data-an="h"><line x1="0" y1="8" x2="0" y2="-40" stroke="' + WH + '" stroke-width="4.6" stroke-linecap="round"/></g>' +
+      '<g data-an="m"><line x1="0" y1="10" x2="0" y2="-60" stroke="' + WH + '" stroke-width="3" stroke-linecap="round"/></g>' +
+      '<g data-an="s"><line x1="0" y1="18" x2="0" y2="-70" stroke="' + OR + '" stroke-width="1.5" stroke-linecap="round"/></g>' +
+      '<circle r="4.6" fill="' + OR + '"/><circle r="1.5" fill="#0a1426"/></g>' +
+      '<circle cx="150" cy="140" r="76" fill="url(#nt-sheen)"/>';                    /* the glass over the face */
+    /* the pendulum: it hangs from the end of the lowest handle, and the bob swings in the curve of the anchor */
+    s += '<g data-pend><line x1="150" y1="250" x2="150" y2="306" stroke="' + WH + '" stroke-opacity=".85" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<circle cx="150" cy="316" r="12.5" fill="url(#nt-bob)" stroke="' + OR + '" stroke-width="1.7"/>' +
+      '<circle cx="150" cy="316" r="7.2" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width=".8"/>' +
+      '<circle cx="150" cy="316" r="2" fill="' + OR + '"/></g>' +
+      '<circle cx="150" cy="250" r="3.2" fill="' + OR + '"/>';
+    return s + "</svg>";
+  }
+  /* The ship's bells: one bell for each half hour of a four-hour watch, 1 to 8 (eight bells ends the watch). The two short "dog" watches (16:00 to 18:00 and 18:00
+     to 20:00) are struck in the traditional way, 1 2 3 4 and then 1 2 3 and eight bells at 20:00; some navies run on to five, six and seven in the last dog watch. */
+  var BELLN = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"], WATCHES = ["middle", "morning", "forenoon", "afternoon", "first dog", "last dog", "first"];
+  function watchAt(t) { var h = t / 60; return h < 4 ? 0 : h < 8 ? 1 : h < 12 ? 2 : h < 16 ? 3 : h < 18 ? 4 : h < 20 ? 5 : 6; }
+  function bellsText(h, mi) {                                             /* the last bell struck, e.g. "Three bells, afternoon watch" */
+    var m = h * 60 + mi; m -= m % 30;
+    var w = watchAt(m === 0 ? 1439 : m - 1), n = (m / 30) % 8 || 8;       /* a bell belongs to the watch that it falls in the last minute of */
+    if (m > 1080 && m < 1200) n = (m - 1080) / 30;                        /* the last dog watch: 1 2 3, and then eight bells at 20:00 */
+    return "Ship\'s bells: " + BELLN[n - 1].toLowerCase() + (n === 1 ? " bell" : " bells") + ", " + WATCHES[w] + " watch";
+  }
+  var still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
   function build() {
     root = document.createElement("div");
     root.className = "clockmode"; root.hidden = true;
@@ -841,9 +927,11 @@ var ORN = (function () {
       '<div class="cm-bar">' +
       '<span class="cm-seg" role="group" aria-label="The time under the celestial clock"><button type="button" data-cmz="local">My clock</button><button type="button" data-cmz="utc">UTC</button>' +
       (canAnalog ? '<button type="button" data-cmz="analog">Analog</button>' : "") +
+      '<button type="button" data-cmz="nautical" title="Nautical: a ship\'s brass clock with a swinging pendulum, and the ship\'s bells" aria-label="Nautical: a ship\'s brass clock with a swinging pendulum, and the ship\'s bells">Nautical</button>' +
       '<button type="button" data-cmz="clean" title="Clean analog: the dial, the numbers and the hands only, straight on the background" aria-label="Clean analog: the dial, the numbers and the hands only, straight on the background">Clean</button></span>' +
       '<button type="button" class="cm-b" data-cm-dim aria-pressed="false">Dim</button>' +
-      '<button type="button" class="cm-b cm-bgb" data-cm-bg><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.2" r="1.6"/><path d="M4 17.5l5-4.6 3.4 3 3-2.6 4.6 4.2"/></svg><span class="cm-bgw">Background:</span> <span data-cm-bgn></span></button>' +
+      '<span class="cm-split"><button type="button" class="cm-b cm-bgb" data-cm-bg><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.2" r="1.6"/><path d="M4 17.5l5-4.6 3.4 3 3-2.6 4.6 4.2"/></svg><span class="cm-bgw">Background:</span> <span data-cm-bgn></span></button>' +
+      '<button type="button" class="cm-b cm-bgl" data-cm-bglist aria-haspopup="listbox" aria-expanded="false" title="Choose a background from the list" aria-label="Choose a background from the list"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="17.5" r="1"/></svg></button></span>' +
       '<button type="button" class="cm-b cm-cel" data-cm-cel aria-pressed="true"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.4"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21"/></svg><span class="cm-lw">Celestial clock</span></button>' +
       '<button type="button" class="cm-b cm-lay" data-cm-lay><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="9" width="10" height="12" rx="1.6"/><path d="M9 5.5h6.5a4 4 0 0 1 4 4V11"/><path d="M17.2 9.2l2.3 2.3 2.3-2.3"/></svg><span class="cm-lw">Rotate</span></button>' +
       '<button type="button" class="cm-b cm-save" data-cm-save title="Save a picture of this screen"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M8 10.5l4 4 4-4"/><path d="M5 19h14"/></svg><span class="cm-lw">Save</span></button>' +
@@ -854,8 +942,10 @@ var ORN = (function () {
       '<figure class="cm-slot" data-g="h"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure><span class="cm-sep" aria-hidden="true"></span>' +
       '<figure class="cm-slot" data-g="m"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure><span class="cm-sep" aria-hidden="true"></span>' +
       '<figure class="cm-slot" data-g="s"><div class="cm-sign"></div><figcaption class="cm-num">00</figcaption></figure></div>' +
-      '<div class="cm-analog" data-cm-analog hidden></div><div class="cm-clean" data-cm-clean hidden></div></div></div>' +
-      '<p class="cm-date" data-cm-date></p><p class="cm-note" data-cm-note></p><p class="sr" data-cm-read role="status"></p>';
+      '<div class="cm-analog" data-cm-analog hidden></div><div class="cm-clean" data-cm-clean hidden></div>' +
+      '<div class="cm-naut" data-cm-naut hidden></div></div></div>' +
+      '<p class="cm-date" data-cm-date></p><p class="cm-note" data-cm-note></p><p class="sr" data-cm-read role="status"></p>' +
+      '<ul class="cm-bglist" data-cm-bgl role="listbox" aria-label="Backgrounds" hidden>' + BGS.map(function (b, i) { return '<li role="option" tabindex="-1" data-i="' + i + '" aria-selected="false">' + b.name + "</li>"; }).join("") + "</ul>";
     document.body.appendChild(root);
     dial = root.querySelector("[data-cm-dial]"); noteEl = root.querySelector("[data-cm-note]"); dateEl = root.querySelector("[data-cm-date]"); readEl = root.querySelector("[data-cm-read]");
     timeEl = root.querySelector("[data-cm-time]"); anEl = root.querySelector("[data-cm-analog]"); cleanEl = root.querySelector("[data-cm-clean]");
@@ -864,11 +954,17 @@ var ORN = (function () {
       var face = faceSrc.firstElementChild ? faceSrc.firstElementChild.cloneNode(true) : null;
       if (face) { anEl.appendChild(face); Array.prototype.forEach.call(anEl.querySelectorAll("[data-an]"), function (g) { hands[g.getAttribute("data-an")] = g; }); }
     }
+    natEl = root.querySelector("[data-cm-naut]"); listEl = root.querySelector("[data-cm-bgl]");
+    natEl.innerHTML = nautFace() + '<p class="cm-bells" data-cm-bells title="The ship\'s bells: one bell for each half hour of a four-hour watch, up to eight bells"></p>';
+    bellEl = natEl.querySelector("[data-cm-bells]");
+    ["h", "m", "s"].forEach(function (k) { nt[k] = natEl.querySelector('[data-an="' + k + '"]'); });
+    nt.p = natEl.querySelector("[data-pend]");
     cleanEl.innerHTML = cleanFace();                                        /* the clean analog face, drawn here: ticks, numbers and hands, nothing behind them */
     Array.prototype.forEach.call(cleanEl.querySelectorAll("[data-an]"), function (g) { chands[g.getAttribute("data-an")] = g; });
     paintBar(); paintBg();
 
     root.addEventListener("click", function (ev) {
+      if (listOpen && !ev.target.closest("[data-cm-bgl]") && !ev.target.closest("[data-cm-bglist]") && !ev.target.closest("[data-cm-bg]")) closeList();
       var z = ev.target.closest("[data-cmz]");
       if (z) { mode = z.getAttribute("data-cmz"); store(ZKEY, mode); lastLine = ""; Object.keys(slots).forEach(function (k) { slots[k].last = null; }); paintBar(); render(clock.now()); return; }
       if (ev.target.closest("[data-cm-dim]")) { dim = !dim; store(DKEY, dim ? "1" : "0"); paintBar(); return; }
@@ -877,7 +973,15 @@ var ORN = (function () {
         if (dialOn) (D.cosmos ? D.cosmos() : Promise.resolve()).then(place, place);
         return;
       }
-      if (ev.target.closest("[data-cm-bg]")) { bg = (bg + 1) % BGS.length; store(BKEY, BGS[bg].id); paintBg(); return; }
+      var opt = ev.target.closest("[data-cm-bgl] [data-i]");              /* one line of the list of backgrounds */
+      if (opt) { pickBg(+opt.getAttribute("data-i")); return; }
+      if (ev.target.closest("[data-cm-bglist]")) { if (listOpen) closeList(); else openList(true); return; }
+      if (ev.target.closest("[data-cm-bg]")) {                            /* one press: the next background; two presses close together: the list of all of them */
+        if (listOpen) { closeList(); return; }
+        if (bgTimer) { clearTimeout(bgTimer); bgTimer = 0; openList(true); return; }
+        bgTimer = setTimeout(function () { bgTimer = 0; bg = (bg + 1) % BGS.length; store(BKEY, BGS[bg].id); paintBg(); }, 260);
+        return;
+      }
       var lay = ev.target.closest("[data-cm-lay]");
       if (lay) {
         var to = layoutNow() === "side" ? "stack" : "side", a = autoLayout();
@@ -888,6 +992,17 @@ var ORN = (function () {
       if (sv) { saveShot(sv); return; }
       if (ev.target.closest("[data-cm-full]")) { toggleFull(); return; }
       if (ev.target.closest("[data-cm-close]")) closeMode();
+    });
+    root.addEventListener("contextmenu", function (ev) {                  /* a long press on a phone, or the right button: the list as well */
+      if (ev.target.closest("[data-cm-bg]")) { ev.preventDefault(); if (bgTimer) { clearTimeout(bgTimer); bgTimer = 0; } openList(true); }
+    });
+    listEl.addEventListener("keydown", function (ev) {
+      var items = Array.prototype.slice.call(listEl.querySelectorAll("[data-i]")), at = items.indexOf(document.activeElement), k = ev.key;
+      if (k === "ArrowDown" || k === "ArrowUp") { ev.preventDefault(); items[(Math.max(at, 0) + (k === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
+      else if (k === "Home" || k === "End") { ev.preventDefault(); items[k === "Home" ? 0 : items.length - 1].focus(); }
+      else if (k === "Enter" || k === " ") { ev.preventDefault(); if (at >= 0) pickBg(at); }
+      else if (k === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeList(true); }
+      else if (k === "Tab") { ev.preventDefault(); ev.stopPropagation(); closeList(true); }
     });
     root.addEventListener("keydown", function (ev) {                      /* keep Tab inside the overlay */
       if (ev.key !== "Tab") return;
@@ -909,7 +1024,7 @@ var ORN = (function () {
     if (!root) return;
     root.classList.toggle("is-dim", dim);
     root.setAttribute("data-mode", mode); root.setAttribute("data-dial", dialOn ? "on" : "off");
-    timeEl.hidden = mode === "analog" || mode === "clean"; anEl.hidden = mode !== "analog"; cleanEl.hidden = mode !== "clean";
+    timeEl.hidden = mode === "analog" || mode === "clean" || mode === "nautical"; anEl.hidden = mode !== "analog"; cleanEl.hidden = mode !== "clean"; natEl.hidden = mode !== "nautical";
     var cb = root.querySelector("[data-cm-cel]");
     if (cb) {
       cb.setAttribute("aria-pressed", String(dialOn));
@@ -953,7 +1068,27 @@ var ORN = (function () {
       s.backgroundSize = "cover"; s.backgroundPosition = useTall && b.tallPos ? b.tallPos : (b.pos || "50% 50%"); s.backgroundRepeat = "no-repeat";
     } else { s.backgroundImage = ""; s.backgroundSize = ""; s.backgroundPosition = ""; s.backgroundRepeat = ""; }
     if (name) name.textContent = b.name;
-    if (bt) { var nx = BGS[(bg + 1) % BGS.length].name; bt.title = "Background: " + b.name + ". Press for " + nx; bt.setAttribute("aria-label", "Background: " + b.name + ". Press for " + nx); }
+    if (bt) { var nx = BGS[(bg + 1) % BGS.length].name, tip = "Background: " + b.name + ". Press for " + nx + ", or press twice to choose from the list"; bt.title = tip; bt.setAttribute("aria-label", tip); }
+    if (listEl) Array.prototype.forEach.call(listEl.querySelectorAll("[data-i]"), function (li) { li.setAttribute("aria-selected", String(+li.getAttribute("data-i") === bg)); });
+  }
+  function pickBg(i) {                                                    /* choose one background from the list */
+    if (i >= 0 && i < BGS.length) { bg = i; store(BKEY, BGS[bg].id); paintBg(); }
+    closeList(true);
+  }
+  function openList(focus) {                                              /* the list of all the backgrounds, under the Background button */
+    if (!listEl || listOpen) return;
+    var anchor = root.querySelector("[data-cm-bg]"), r = root.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+    listEl.hidden = false; listOpen = true;
+    var w = listEl.offsetWidth, left = Math.max(8, Math.min(a.left - r.left, r.width - w - 8)), top = a.bottom - r.top + 6;
+    listEl.style.left = left + "px"; listEl.style.top = top + "px"; listEl.style.maxHeight = Math.max(120, r.height - top - 10) + "px";
+    var lb = root.querySelector("[data-cm-bglist]"); if (lb) lb.setAttribute("aria-expanded", "true");
+    var cur = listEl.querySelector('[aria-selected="true"]'); if (focus && cur) { cur.focus(); if (cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" }); }
+  }
+  function closeList(refocus) {
+    if (!listEl || !listOpen) return;
+    listEl.hidden = true; listOpen = false;
+    var lb = root.querySelector("[data-cm-bglist]"); if (lb) lb.setAttribute("aria-expanded", "false");
+    if (refocus) { var bb = root.querySelector("[data-cm-bg]"); if (bb) bb.focus(); }
   }
   function paintNote() {
     if (!noteEl) return;
@@ -989,7 +1124,17 @@ var ORN = (function () {
   function render(ms) {
     if (!open) return;
     var p = parts(ms);
-    if (mode === "analog" || mode === "clean") {
+    if (mode === "nautical") {
+      if (nt.h) {
+        var fr = (((ms % 1000) + 1000) % 1000) / 1000, ss = p.s - (still || fr >= 0.1 ? 0 : Math.pow(1 - fr / 0.1, 2)), mm = p.mi + p.s / 60;     /* the second hand steps and settles */
+        nt.h.setAttribute("transform", "rotate(" + (((p.h % 12) + mm / 60) * 30).toFixed(2) + ")");
+        nt.m.setAttribute("transform", "rotate(" + (mm * 6).toFixed(2) + ")");
+        nt.s.setAttribute("transform", "rotate(" + (ss * 6).toFixed(2) + ")");
+        nt.p.setAttribute("transform", "rotate(" + (still ? 0 : 15 * Math.sin(2 * Math.PI * ((((ms % 2000) + 2000) % 2000) / 2000))).toFixed(2) + " 150 250)");   /* one swing each second, the middle on every whole second */
+      }
+      var bt2 = bellsText(p.h, p.mi);
+      if (bt2 !== bellLast && bellEl) { bellLast = bt2; bellEl.textContent = bt2; }
+    } else if (mode === "analog" || mode === "clean") {
       var H = mode === "clean" ? chands : hands;
       if (H.h) {
         var sf = p.s + (((ms % 1000) + 1000) % 1000) / 1000;
@@ -1031,6 +1176,8 @@ var ORN = (function () {
   function closeMode() {
     if (!open) return;
     open = false;
+    if (bgTimer) { clearTimeout(bgTimer); bgTimer = 0; }
+    closeList();
     if (stage && home && home.parentNode) { home.parentNode.replaceChild(stage, home); }
     home = null; stage = null;
     root.hidden = true; document.documentElement.classList.remove("cm-lock");

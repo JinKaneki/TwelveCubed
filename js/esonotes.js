@@ -119,6 +119,12 @@
   }
 
   var RAY_FILE = { 1: "ray-1-will-power", 2: "ray-2-love-wisdom", 3: "ray-3-active-intelligence", 4: "ray-4-harmony-through-conflict", 5: "ray-5-concrete-knowledge", 6: "ray-6-devotion", 7: "ray-7-ceremonial-order" };
+  var LABOUR = {                                    /* the labour of each sign, as the pages in petals/twelve-labours are named */
+    Aries: ["labour-1-aries-man-eating-mares", "the Man-Eating Mares"], Taurus: ["labour-2-taurus-cretan-bull", "the Cretan Bull"], Gemini: ["labour-3-gemini-golden-apples", "the Golden Apples"],
+    Cancer: ["labour-4-cancer-the-hind", "the Doe"], Leo: ["labour-5-leo-nemean-lion", "the Nemean Lion"], Virgo: ["labour-6-virgo-girdle-of-hippolyte", "the Girdle of Hippolyte"],
+    Libra: ["labour-7-libra-erymanthian-boar", "the Erymanthian Boar"], Scorpio: ["labour-8-scorpio-lernaean-hydra", "the Lernaean Hydra"], Sagittarius: ["labour-9-sagittarius-stymphalian-birds", "the Stymphalian Birds"],
+    Capricorn: ["labour-10-capricorn-cerberus", "Cerberus"], Aquarius: ["labour-11-aquarius-augean-stables", "the Augean Stables"], Pisces: ["labour-12-pisces-red-cattle-of-geryon", "the Red Cattle of Geryon"]
+  };
   function rayLinks(rays) {                         /* "rays 1 and 7", each number linking to its page in 144,000 Petals */
     var root = body.getAttribute("data-root") || "";
     var a = rays.map(function (n) { return '<a href="' + root + "petals/seven-rays/" + RAY_FILE[n] + '.html">' + n + "</a>"; });
@@ -127,7 +133,9 @@
   function factsHtml(E, sign) {
     var g = E.SIGN[sign], r = g.ruler;
     function names(a) { return esc(a.join(" and ")); }
-    return rayLinks(g.rays) + " \u00b7 " + g.cross + " cross \u00b7 " + names(r.exo) + " (usual), " + names(r.eso) + " (esoteric), " + names(r.hier) + " (hierarchical)";
+    var root = body.getAttribute("data-root") || "", lab = LABOUR[sign];
+    return rayLinks(g.rays) + " \u00b7 " + g.cross + " cross \u00b7 " + names(r.exo) + " (usual), " + names(r.eso) + " (esoteric), " + names(r.hier) + " (hierarchical)" +
+      ' \u00b7 Labour of Hercules: <a href="' + root + "petals/twelve-labours/" + lab[0] + '.html">' + esc(lab[1]) + "</a>";
   }
 
   function noteHtml(E, L, withRole) {

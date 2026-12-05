@@ -3,11 +3,15 @@
   "use strict";
   var dial = document.getElementById("dial");
   if (dial && window.TCDial) {
-    window.TCDial.mount({
+    var wheel = window.TCDial.mount({
       dial: dial,
       byName: document.getElementById("by-name"),
       result: document.getElementById("result")
     });
+    /* By chance, one visit in two opens with the wheel already turning (and the Know Thyself wheel with it); the other half opens as it always did. Never for a
+       reader who asked for less motion. The button works as before either way. */
+    var calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (wheel && wheel.spin && !calm && Math.random() < 0.5) wheel.spin(true);
   }
 
   var sec = document.getElementById("sky"), TC = window.TC;
