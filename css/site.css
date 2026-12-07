@@ -1473,12 +1473,12 @@ html { scroll-padding-top: 5rem; }
 
 /* ---- R38/R39: "keep the screen on", the eye of the RoTao page, to the left of Light/Dark (added by js/theme.js on every page).
    Unlit outline when off, the page's glowing orange when on. No slash. ---- */
-.wake-toggle { display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--paper-dim); background: transparent;
+.wake-toggle, .clock-toggle { display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--paper-dim); background: transparent;
   border: 1px solid var(--rule-strong); border-radius: 999px; padding: 0.42rem 0.55rem; cursor: pointer;
   transition: color .18s ease, border-color .18s ease, background-color .18s ease, transform .12s ease; }
-.wake-toggle:hover { color: var(--paper); border-color: var(--paper); background: var(--wash-faint); }
-.wake-toggle:active { transform: scale(0.96); }
-.wake-toggle:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; }
+.wake-toggle:hover, .clock-toggle:hover { color: var(--paper); border-color: var(--paper); background: var(--wash-faint); }
+.wake-toggle:active, .clock-toggle:active { transform: scale(0.96); }
+.wake-toggle:focus-visible, .clock-toggle:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; }
 .wk-icon { width: 1.1rem; height: 1.1rem; display: block; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .wake-toggle[aria-pressed="true"] { color: var(--on-rota, #1b1004); background: var(--rota, #ffa31a); border-color: var(--rota, #ffa31a); box-shadow: 0 0 0.9rem var(--rota-glow); }
 .wake-toggle[aria-pressed="true"]:hover { filter: brightness(1.08); }
@@ -1491,7 +1491,7 @@ html { scroll-padding-top: 5rem; }
   border-radius: 0.8rem; background: var(--ground-deep); color: var(--paper); border: 1px solid var(--rule-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   font-size: 0.92rem; line-height: 1.4; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; }
 .wake-toast.show { opacity: 1; transform: translate(-50%, 0); }
-@media print { .wake-toggle, .wake-toast { display: none; } }
+@media print { .wake-toggle, .clock-toggle, .wake-toast { display: none; } }
 
 /* ---- R39: Ma'at on the About page (the feather on one side, the name in lapis lazuli beside it, then the short text and the line) ---- */
 .about-page .maat { --lapis: #6b8cff; max-width: 38rem; margin: 2.4rem auto 0; text-align: center; }
@@ -1682,4 +1682,51 @@ html[data-wheel="on"] .kt-wheel img { animation-play-state: running; }
   .psy-table .psy-rn { display: inline; margin-left: 0.35rem; font-size: 0.9rem; }
   .psy-table td { min-width: 0; padding: 0 0 0.55rem; border: 0; }
   .psy-table td::before { content: attr(data-label); display: block; font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper-dim); }
+}
+
+/* ---------------------------------------------------------------- R46: the ray tally (js/esonotes.js, js/esoteric.js tally) */
+.eso-tally { margin: 1.6rem 0 1.2rem; padding-top: 1.1rem; border-top: 1px dashed var(--rule); }
+.eso-tally h3 { margin: 0 0 0.4rem; font: 400 1.25rem/1.35 var(--display); }
+.eso-tally h3 em { margin-left: 0.5rem; font: italic 400 0.95rem/1.3 var(--display); color: var(--paper-dim); }
+.eso-bars { list-style: none; margin: 0.4rem 0 0.9rem; padding: 0; display: grid; gap: 0.4rem; }
+.eso-bars li { display: grid; grid-template-columns: 3.6rem minmax(0, 12rem) minmax(5rem, 1fr) 1.6rem; align-items: center; gap: 0.6rem; font-size: 0.92rem; line-height: 1.3; }
+.eso-bars .eso-rn { justify-self: start; color: var(--rota-ink); text-decoration: none; border-bottom: 1px solid var(--rule-strong); }
+.eso-bars .eso-rn:hover { border-bottom-color: var(--rota); }
+.eso-bars .eso-rname { color: var(--paper-dim); }
+.eso-bars .eso-bar { display: flex; height: 0.8rem; min-width: 0; background: var(--wash-faint); border-radius: 0.4rem; overflow: hidden; }
+.eso-bars .eso-bar i { display: block; height: 100%; }
+.eso-bars .eso-bar i.s { background: var(--rota-ink); }
+.eso-bars .eso-bar i.r { background: var(--rota); opacity: 0.5; }
+.eso-bars b { font-weight: 600; text-align: right; font-variant-numeric: lining-nums tabular-nums; color: var(--paper-dim); }
+.eso-bars li.top .eso-rname, .eso-bars li.top b { color: var(--paper); }
+.eso-how { margin: 0 0 0.6rem; }
+.eso-how > summary { cursor: pointer; font: italic 400 0.98rem/1.4 var(--display); color: var(--rota-ink); padding: 0.2rem 0; }
+.eso-how > summary:focus-visible { outline: 2px solid var(--rota); outline-offset: 2px; border-radius: 0.2rem; }
+.eso-how .eso-det { margin: 0.4rem 0 0.7rem; padding-left: 1.1rem; font-size: 0.9rem; line-height: 1.5; color: var(--paper-dim); }
+@media (max-width: 34rem) {
+  .eso-tally h3 em { display: block; margin: 0.1rem 0 0; }
+  .eso-bars li { grid-template-columns: auto minmax(0, 1fr) 1.6rem; grid-template-areas: "rn name name" "bar bar n"; row-gap: 0.2rem; }
+  .eso-bars .eso-rn { grid-area: rn; }
+  .eso-bars .eso-rname { grid-area: name; }
+  .eso-bars .eso-bar { grid-area: bar; }
+  .eso-bars b { grid-area: n; }
+}
+
+/* ---- R46: three icons (Clock mode, the eye, Light/Dark) and the menu button must all fit beside the name on a narrow phone ---- */
+@media (max-width: 23.5rem) {
+  .masthead { gap: 0.5rem; }
+  .masthead .wordmark { font-size: 1.12rem; gap: 0.45rem; }
+  .masthead .wordmark .mark { width: 1.7rem; height: 1.7rem; }
+  .masthead-tools { gap: 0.3rem; }
+  .masthead-tools .clock-toggle, .masthead-tools .wake-toggle, .masthead-tools .theme-toggle { padding: 0.38rem 0.46rem; }
+  .masthead-tools .nav-toggle { width: 2.35rem; height: 2.35rem; }
+}
+@media (max-width: 21rem) {
+  .masthead { padding-left: 0.7rem; padding-right: 0.7rem; gap: 0.35rem; }
+  .masthead .wordmark { font-size: 1rem; gap: 0.35rem; }
+  .masthead .wordmark .mark { width: 1.5rem; height: 1.5rem; }
+  .masthead-tools { gap: 0.22rem; }
+  .masthead-tools .clock-toggle, .masthead-tools .wake-toggle, .masthead-tools .theme-toggle { padding: 0.34rem 0.38rem; }
+  .masthead-tools .wk-icon, .masthead-tools .tt-icon { width: 1rem; height: 1rem; }
+  .masthead-tools .nav-toggle { width: 2.1rem; height: 2.1rem; }
 }

@@ -157,10 +157,57 @@
 
   var NOTE = "The esoteric lens follows the rays and rulers as they are commonly tabulated from Alice A. Bailey's Esoteric Astrology; writers differ in places. The glamour, illusion and maya notes match planets to those three words loosely, which is our own simplification. The source is at lucistrust.org.";
 
+  /* ---------- the ray tally: one way to look ----------
+     For each light (a sign) it counts the rays the sign carries, and the ray of every planet that rules the sign (the usual, the esoteric and the hierarchical ruler
+     together, each planet once). Only planets that have a ray in the table above are counted: Vulcan and Earth also rule some signs but have none here, so they are
+     left out and the text says so. It counts what the table repeats. It does not find anyone's soul ray or personality ray, which the tradition says come from
+     long observation, not from arithmetic. */
+  var RAY_NAME = { 1: "Will or Power", 2: "Love-Wisdom", 3: "Active Intelligence", 4: "Harmony through Conflict", 5: "Concrete Knowledge", 6: "Devotion", 7: "Ceremonial Order" };
+  var TALLY_NOTE = "This is one way to look, not a result. It counts how often each ray comes up for these signs and the planets that rule them, in the table we use. The tradition itself says that a person's soul ray and personality ray are not found by counting, and another table, or another way of weighing the signs, would give a different picture.";
+  function tally(lights) {                        /* lights: [{ label: "Sun", sign: "Aries" }, ...] */
+    var rows = [], per = [], skipped = [], n, top = 0;
+    for (n = 1; n <= 7; n++) rows.push({ ray: n, name: RAY_NAME[n], sign: 0, ruler: 0, total: 0 });
+    (lights || []).forEach(function (L) {
+      var g = SIGN[L.sign]; if (!g) return;
+      var line = { label: L.label || "", sign: L.sign, rays: g.rays.slice(), rulers: [] }, seen = {};
+      g.rays.forEach(function (r) { rows[r - 1].sign++; });
+      ["exo", "eso", "hier"].forEach(function (k) { g.ruler[k].forEach(function (p) { seen[p] = 1; }); });
+      Object.keys(seen).forEach(function (p) {
+        var pl = PLANET[p.toLowerCase()];
+        if (pl) { rows[pl.ray - 1].ruler++; line.rulers.push({ name: p, ray: pl.ray }); }
+        else if (skipped.indexOf(p) < 0) skipped.push(p);
+      });
+      per.push(line);
+    });
+    rows.forEach(function (r) { r.total = r.sign + r.ruler; if (r.total > top) top = r.total; });
+    return {
+      rows: rows, per: per, max: top, skipped: skipped,
+      top: rows.filter(function (r) { return top > 0 && r.total === top; }).map(function (r) { return r.ray; }),
+      none: rows.filter(function (r) { return r.total === 0; }).map(function (r) { return r.ray; })
+    };
+  }
+  function listOf(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
+  function tallyLines(t) {                        /* the result in two or three plain sentences */
+    var out = [], tm = t.max === 1 ? "once" : t.max === 2 ? "twice" : t.max + " times";
+    if (!t.max) return out;
+    if (t.top.length === 1) out.push("Counting this way, ray " + t.top[0] + " (" + RAY_NAME[t.top[0]] + ") comes up most often: " + tm + ".");
+    else out.push("Counting this way, " + rayWords(t.top) + " (" + listOf(t.top.map(function (r) { return RAY_NAME[r]; })) + ") tie for most: " + tm + " each.");
+    out.push(t.none.length ? "Nothing here touches " + rayWords(t.none) + "." : "Every one of the seven rays comes up at least once.");
+    if (t.skipped.length) out.push(listOf(t.skipped) + (t.skipped.length === 1 ? " also rules" : " also rule") + " some of these signs but has no ray in our table, so " + (t.skipped.length === 1 ? "it is" : "they are") + " left out of the count.");
+    return out;
+  }
+  function tallyDetail(t) {                       /* one line per light: where its count came from */
+    return t.per.map(function (p) {
+      return (p.label ? p.label + " in " : "") + p.sign + ": " + rayWords(p.rays) + " from the sign" +
+        (p.rulers.length ? "; " + listOf(p.rulers.map(function (r) { return r.name + " (ray " + r.ray + ")"; })) + " as ruler" + (p.rulers.length > 1 ? "s" : "") : "") + ".";
+    });
+  }
+
   window.TCEso = {
     SIGN: SIGN, PLANET: PLANET, CROSS: CROSS, LROLE: LROLE, LNAME: LNAME,
     rayWords: rayWords, sign: sign, sunSign: sunSign, cross: cross, sunHouse: sunHouse,
     moonPhase: moonPhase, moonSign: moonSign, moonHouse: moonHouse, relation: relation, touch: touch, rulerLine: rulerLine,
-    quiet: quiet, solar: solar, NOTE: NOTE, LUCIS: LUCIS, cap: cap
+    quiet: quiet, solar: solar, NOTE: NOTE, LUCIS: LUCIS, cap: cap,
+    RAY_NAME: RAY_NAME, TALLY_NOTE: TALLY_NOTE, tally: tally, tallyLines: tallyLines, tallyDetail: tallyDetail
   };
 })();

@@ -173,6 +173,24 @@
     return '<p class="eso-x">' + esc(text + rtext) + "</p>";
   }
 
+  /* the ray tally (js/esoteric.js tally): bars for the seven rays, the part from the signs and the part from the planets that rule them; "one way to look", not a finding of anyone's ray */
+  function tallyHtml(E, lights) {
+    var t = E.tally(lights.map(function (L) { return { label: WHAT[L.light], sign: L.sign }; })), root = body.getAttribute("data-root") || "";
+    if (!t.max) return "";
+    function w(v) { return (100 * v / t.max).toFixed(1); }
+    var items = t.rows.map(function (r) {
+      var label = "Ray " + r.ray + ", " + r.name + ": " + r.total + (r.total ? " (" + r.sign + " from the signs, " + r.ruler + " from the rulers)" : "");
+      return '<li' + (t.top.indexOf(r.ray) >= 0 ? ' class="top"' : "") + '><a class="eso-rn" href="' + root + "petals/seven-rays/" + RAY_FILE[r.ray] + '.html">Ray ' + r.ray + '</a><span class="eso-rname">' + esc(r.name) + "</span>" +
+        '<span class="eso-bar" role="img" aria-label="' + esc(label) + '"><i class="s" style="width:' + w(r.sign) + '%"></i><i class="r" style="width:' + w(r.ruler) + '%"></i></span><b aria-hidden="true">' + r.total + "</b></li>";
+    }).join("");
+    return '<div class="eso-tally"><h3>The rays these signs touch <em>one way to look</em></h3>' +
+      '<p class="eso-x">Each bar counts how often a ray comes up for the signs above: the rays the sign itself carries (solid) and the rays of the planets that rule it (lighter).</p>' +
+      '<ul class="eso-bars">' + items + "</ul>" +
+      '<p class="eso-x">' + esc(E.tallyLines(t).join(" ")) + "</p>" +
+      '<details class="eso-how"><summary>How this was counted</summary><ul class="eso-det">' + E.tallyDetail(t).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>" +
+      '<p class="eso-fine">' + esc("Each sign counts the rays it carries once, and each planet that rules it (the usual, the esoteric and the hierarchical ruler together) once. " + E.TALLY_NOTE) + "</p></details></div>";
+  }
+
   function build(E) {
     var lights = lightsOnPage();
     if (!lights.length) return;
@@ -186,7 +204,7 @@
     var inner = "<summary><span>" + esc(summary) + "</span></summary>" +
       '<p class="eso-lede">' + esc(lede) + ' <a href="' + E.LUCIS + '" rel="noopener" target="_blank">Read the source at Lucis Trust</a>.</p>' +
       lights.map(function (L) { return noteHtml(E, L, kind !== "sign"); }).join("") +
-      (kind === "sign" ? "" : sharedHtml(E, lights)) +
+      (kind === "sign" ? "" : sharedHtml(E, lights) + tallyHtml(E, lights)) +
       '<p class="eso-fine">' + esc("The rays and rulers are as commonly tabulated from that scheme; writers differ in places.") + "</p>";
     var det = document.createElement("details");
     det.className = "eso-notes"; det.id = "esoteric-lens"; det.innerHTML = inner;

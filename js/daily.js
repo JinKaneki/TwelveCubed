@@ -759,8 +759,8 @@ var ORN = (function () {
 /* R38/R39: Clock mode. One full-screen, dark clock like a desk or bedside clock: the celestial clock (the same live instrument as the page, lifted into
    the overlay and put back on close) with the time under it, and the screen kept on while it is open (window.TCWake). Under the dial there are
    four choices, as on the page: My clock and UTC show the Cistercian time on one line (hours, minutes, seconds); Analog shows the analog face
-   (the Buddha one) on this device's clock. Nautical is a ship's brass clock on this device's clock, with a pendulum that swings once every two seconds
-   and the ship's bells (one bell for each half hour of a four-hour watch). The dial itself always keeps UTC. The ground is pure black (OLED) by default, and the
+   (the Buddha one) on this device's clock. Nautical is a glass ship's wheel on an anchor, on this device's clock, with a pendulum that swings once every two seconds.
+   The dial itself always keeps UTC. The ground is pure black (OLED) by default, and the
    Background button steps through the pictures listed in BGS below (pressed twice, or by the little list button beside it, it opens the list of all of them).
    The last choice, Clean, is an analog face with no plaque and no picture, only the ticks, the numbers and the
    hands drawn straight on the background, and the Celestial clock button hides the dial altogether so that the time (or the analog face) fills the screen.
@@ -787,12 +787,24 @@ var ORN = (function () {
     { id: "island", name: "Island", img: "img/clock-island.jpg", pos: "50% 50%", shade: 0.42 },                                                    /* an island in a reef seen from the air (the corner mark of the source picture is cropped off) */
     { id: "almudena", name: "Almudena dome", img: "img/clock-almudena.jpg", pos: "50% 50%", shade: 0.62 },                                           /* the painted star ceiling of the cathedral, Madrid */
     { id: "giza", name: "Giza", img: "img/clock-giza.jpg", pos: "50% 55%", shade: 0.64 },                                                          /* the pyramids of Giza */
-    /* pictures he supplied (anime and book art, by their own artists; a phone version and a desktop version of each, except the Alchemist, where one picture serves both) */
+    /* pictures he supplied (anime and book art, by their own artists; a phone version and a desktop version of each). The desktop files of Fire Force and The Alchemist are used as he sent them, lying on their side. */
     { id: "goku", name: "Goku", img: "img/clock-goku.jpg", tall: "img/clock-goku-mobile.jpg", pos: "50% 50%", shade: 0.32 },
     { id: "nika", name: "Nika", img: "img/clock-nika.jpg", tall: "img/clock-nika-mobile.jpg", pos: "50% 50%", shade: 0.3 },
     { id: "fireforce", name: "Fire Force", img: "img/clock-fireforce.jpg", tall: "img/clock-fireforce-mobile.jpg", pos: "50% 52%", shade: 0.62 },
-    { id: "alchemist", name: "The Alchemist", img: "img/clock-alchemist.jpg", pos: "50% 45%", shade: 0.58 },
-    { id: "mononoke", name: "Mononoke", img: "img/clock-mononoke.jpg", tall: "img/clock-mononoke-mobile.jpg", pos: "50% 50%", shade: 0.3 }
+    { id: "alchemist", name: "The Alchemist", img: "img/clock-alchemist.jpg", tall: "img/clock-alchemist-mobile.jpg", pos: "50% 50%", tallPos: "50% 45%", shade: 0.58 },      /* the desktop picture is used exactly as he sent it, lying on its side; the phone one is upright */
+    { id: "mononoke", name: "Mononoke", img: "img/clock-mononoke.jpg", tall: "img/clock-mononoke-mobile.jpg", pos: "50% 50%", shade: 0.3 },
+    /* more pictures he supplied (12-06), used as sent: the Yolanda desktop file and The Cape are on their side or tilted on purpose; Cosmic Spirit shows the Aquarius water-bearer on a phone */
+    { id: "yolanda", name: "Yolanda", img: "img/clock-yolanda.jpg", tall: "img/clock-yolanda-mobile.jpg", pos: "50% 50%", shade: 0.4 },
+    { id: "yochanan", name: "Yochanan", img: "img/clock-yochanan.jpg", tall: "img/clock-yochanan-mobile.jpg", pos: "50% 50%", shade: 0.12 },
+    { id: "cosmic", name: "Cosmic Spirit", img: "img/clock-cosmic.jpg", tall: "img/clock-cosmic-mobile.jpg", pos: "50% 50%", shade: 0.55 },
+    { id: "cape", name: "The Cape", img: "img/clock-cape.jpg", tall: "img/clock-cape-mobile.jpg", pos: "50% 50%", shade: 0.42 },
+    { id: "aztec", name: "Aztec", img: "img/clock-aztec.jpg", tall: "img/clock-aztec-mobile.jpg", pos: "50% 50%", shade: 0.5 }
+  ];
+  /* the three songs of Clock mode (audio/), by the names they were given; streamed, never saved for offline use */
+  var TRACKS = [
+    { name: "Zeitgeist", src: "audio/zeitgeist.mp3" },
+    { name: "EliatropePeople", src: "audio/eliatrope-people.mp3" },
+    { name: "WheelOfTime", src: "audio/wheel-of-time.mp3" }
   ];
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -801,8 +813,9 @@ var ORN = (function () {
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
 
   var faceSrc = document.querySelector("[data-analog]"), canAnalog = !!faceSrc;
+  var CLOCKS = [["local", "My clock"], ["utc", "UTC"], ["analog", "Analog"], ["nautical", "Nautical"], ["clean", "Clean"]].filter(function (c) { return c[0] !== "analog" || canAnalog; });
   var open = false, root = null, dial = null, noteEl = null, dateEl = null, readEl = null, timeEl = null, anEl = null, cleanEl = null, natEl = null, stage = null, home = null, prevFocus = null, lastMin = -1;
-  var hands = {}, chands = {}, nt = {}, bellEl = null, bellLast = "", listEl = null, listOpen = false, bgTimer = 0, dialOn = store(CKEY) !== "0", tall = window.matchMedia ? window.matchMedia("(max-aspect-ratio: 1/1)") : null;
+  var hands = {}, chands = {}, nt = {}, lists = {}, popOpen = "", timers = { bg: 0, clk: 0, mus: 0 }, locked = false, dialOn = store(CKEY) !== "0", tall = window.matchMedia ? window.matchMedia("(max-aspect-ratio: 1/1)") : null;
   var mode = store(ZKEY), dim = store(DKEY) === "1", slots = {}, lastLine = "", bg = 0;
   mode = mode === "utc" || mode === "clean" || mode === "nautical" || (mode === "analog" && canAnalog) ? mode : "local";
   (function () { var b = store(BKEY); for (var i = 0; i < BGS.length; i++) if (BGS[i].id === b) bg = i; })();
@@ -906,18 +919,12 @@ var ORN = (function () {
       '<circle cx="150" cy="250" r="3.2" fill="' + OR + '"/>';
     return s + "</svg>";
   }
-  /* The ship's bells: one bell for each half hour of a four-hour watch, 1 to 8 (eight bells ends the watch). The two short "dog" watches (16:00 to 18:00 and 18:00
-     to 20:00) are struck in the traditional way, 1 2 3 4 and then 1 2 3 and eight bells at 20:00; some navies run on to five, six and seven in the last dog watch. */
-  var BELLN = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"], WATCHES = ["middle", "morning", "forenoon", "afternoon", "first dog", "last dog", "first"];
-  function watchAt(t) { var h = t / 60; return h < 4 ? 0 : h < 8 ? 1 : h < 12 ? 2 : h < 16 ? 3 : h < 18 ? 4 : h < 20 ? 5 : 6; }
-  function bellsText(h, mi) {                                             /* the last bell struck, e.g. "Three bells, afternoon watch" */
-    var m = h * 60 + mi; m -= m % 30;
-    var w = watchAt(m === 0 ? 1439 : m - 1), n = (m / 30) % 8 || 8;       /* a bell belongs to the watch that it falls in the last minute of */
-    if (m > 1080 && m < 1200) n = (m - 1080) / 30;                        /* the last dog watch: 1 2 3, and then eight bells at 20:00 */
-    return "Ship\'s bells: " + BELLN[n - 1].toLowerCase() + (n === 1 ? " bell" : " bells") + ", " + WATCHES[w] + " watch";
-  }
   var still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+  function popHtml(key, label, names) {                                  /* one pop-up list (backgrounds, clocks or songs) */
+    return '<ul class="cm-bglist" data-cm-' + key + 'l data-pop="' + key + '" role="listbox" aria-label="' + label + '" hidden>' +
+      names.map(function (n, i) { return '<li role="option" tabindex="-1" data-i="' + i + '" aria-selected="false">' + n + "</li>"; }).join("") + "</ul>";
+  }
   function build() {
     root = document.createElement("div");
     root.className = "clockmode"; root.hidden = true;
@@ -927,14 +934,19 @@ var ORN = (function () {
       '<div class="cm-bar">' +
       '<span class="cm-seg" role="group" aria-label="The time under the celestial clock"><button type="button" data-cmz="local">My clock</button><button type="button" data-cmz="utc">UTC</button>' +
       (canAnalog ? '<button type="button" data-cmz="analog">Analog</button>' : "") +
-      '<button type="button" data-cmz="nautical" title="Nautical: a ship\'s brass clock with a swinging pendulum, and the ship\'s bells" aria-label="Nautical: a ship\'s brass clock with a swinging pendulum, and the ship\'s bells">Nautical</button>' +
+      '<button type="button" data-cmz="nautical" title="Nautical: a glass ship\'s wheel on an anchor, with a swinging pendulum" aria-label="Nautical: a glass ship\'s wheel on an anchor, with a swinging pendulum">Nautical</button>' +
       '<button type="button" data-cmz="clean" title="Clean analog: the dial, the numbers and the hands only, straight on the background" aria-label="Clean analog: the dial, the numbers and the hands only, straight on the background">Clean</button></span>' +
+      /* on a phone, while the celestial clock is shown, the five clocks become this one button (press: the next clock; twice, or the list: all of them) */
+      '<span class="cm-split cm-clkx"><button type="button" class="cm-b cm-bgb cm-clkb" data-cm-clk data-pb="clk"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.6 2.2"/></svg><span data-cm-clkn></span></button>' +
+      '<button type="button" class="cm-b cm-bgl" data-cm-clklist data-pb="clk" aria-haspopup="listbox" aria-expanded="false" title="Choose a clock from the list" aria-label="Choose a clock from the list"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="17.5" r="1"/></svg></button></span>' +
       '<button type="button" class="cm-b" data-cm-dim aria-pressed="false">Dim</button>' +
       '<span class="cm-split"><button type="button" class="cm-b cm-bgb" data-cm-bg><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.2" r="1.6"/><path d="M4 17.5l5-4.6 3.4 3 3-2.6 4.6 4.2"/></svg><span class="cm-bgw">Background:</span> <span data-cm-bgn></span></button>' +
       '<button type="button" class="cm-b cm-bgl" data-cm-bglist aria-haspopup="listbox" aria-expanded="false" title="Choose a background from the list" aria-label="Choose a background from the list"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="17.5" r="1"/></svg></button></span>' +
       '<button type="button" class="cm-b cm-cel" data-cm-cel aria-pressed="true"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.4"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21"/></svg><span class="cm-lw">Celestial clock</span></button>' +
       '<button type="button" class="cm-b cm-lay" data-cm-lay><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="9" width="10" height="12" rx="1.6"/><path d="M9 5.5h6.5a4 4 0 0 1 4 4V11"/><path d="M17.2 9.2l2.3 2.3 2.3-2.3"/></svg><span class="cm-lw">Rotate</span></button>' +
       '<button type="button" class="cm-b cm-save" data-cm-save title="Save a picture of this screen"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M8 10.5l4 4 4-4"/><path d="M5 19h14"/></svg><span class="cm-lw">Save</span></button>' +
+      '<button type="button" class="cm-b cm-mus" data-cm-mus data-pb="mus" aria-pressed="false" aria-haspopup="listbox" aria-expanded="false"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V6.2l10-2V16"/><path d="M9 10.2l10-2"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span class="cm-lw">Music</span></button>' +
+      '<button type="button" class="cm-b cm-lockb" data-cm-lock title="Lock the screen: the buttons go away and nothing you touch does anything until you unlock it" aria-label="Lock the screen"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.6a4 4 0 0 1 7.6-1.7"/><circle cx="12" cy="15.7" r="1.1"/></svg><span class="cm-lw">Lock</span></button>' +
       (canFull ? '<button type="button" class="cm-b" data-cm-full aria-pressed="false">Full screen</button>' : "") +
       '<button type="button" class="cm-b cm-x" data-cm-close>Close</button></div>' +
       '<div class="cm-body"><div class="cm-dial" data-cm-dial><p class="cm-wait">Loading the celestial clock&hellip;</p></div>' +
@@ -945,7 +957,10 @@ var ORN = (function () {
       '<div class="cm-analog" data-cm-analog hidden></div><div class="cm-clean" data-cm-clean hidden></div>' +
       '<div class="cm-naut" data-cm-naut hidden></div></div></div>' +
       '<p class="cm-date" data-cm-date></p><p class="cm-note" data-cm-note></p><p class="sr" data-cm-read role="status"></p>' +
-      '<ul class="cm-bglist" data-cm-bgl role="listbox" aria-label="Backgrounds" hidden>' + BGS.map(function (b, i) { return '<li role="option" tabindex="-1" data-i="' + i + '" aria-selected="false">' + b.name + "</li>"; }).join("") + "</ul>";
+      popHtml("bg", "Backgrounds", BGS.map(function (b) { return b.name; })) +
+      popHtml("clk", "Clocks", CLOCKS.map(function (c) { return c[1]; })) +
+      popHtml("mus", "Music", TRACKS.map(function (t) { return t.name; })) +
+      '<button type="button" class="cm-corner" data-cm-unlock title="Unlock the screen" aria-label="Unlock the screen"><svg class="cm-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.6a4 4 0 0 1 8 0V11"/><circle cx="12" cy="15.7" r="1.1"/></svg></button>';
     document.body.appendChild(root);
     dial = root.querySelector("[data-cm-dial]"); noteEl = root.querySelector("[data-cm-note]"); dateEl = root.querySelector("[data-cm-date]"); readEl = root.querySelector("[data-cm-read]");
     timeEl = root.querySelector("[data-cm-time]"); anEl = root.querySelector("[data-cm-analog]"); cleanEl = root.querySelector("[data-cm-clean]");
@@ -954,55 +969,67 @@ var ORN = (function () {
       var face = faceSrc.firstElementChild ? faceSrc.firstElementChild.cloneNode(true) : null;
       if (face) { anEl.appendChild(face); Array.prototype.forEach.call(anEl.querySelectorAll("[data-an]"), function (g) { hands[g.getAttribute("data-an")] = g; }); }
     }
-    natEl = root.querySelector("[data-cm-naut]"); listEl = root.querySelector("[data-cm-bgl]");
-    natEl.innerHTML = nautFace() + '<p class="cm-bells" data-cm-bells title="The ship\'s bells: one bell for each half hour of a four-hour watch, up to eight bells"></p>';
-    bellEl = natEl.querySelector("[data-cm-bells]");
+    natEl = root.querySelector("[data-cm-naut]");
+    Array.prototype.forEach.call(root.querySelectorAll("[data-pop]"), function (el) { var k = el.getAttribute("data-pop"); lists[k] = { el: el, anchor: "[data-cm-" + k + "]", toggle: "[data-cm-" + k + "list]" }; });
+    natEl.innerHTML = nautFace();
     ["h", "m", "s"].forEach(function (k) { nt[k] = natEl.querySelector('[data-an="' + k + '"]'); });
     nt.p = natEl.querySelector("[data-pend]");
     cleanEl.innerHTML = cleanFace();                                        /* the clean analog face, drawn here: ticks, numbers and hands, nothing behind them */
     Array.prototype.forEach.call(cleanEl.querySelectorAll("[data-an]"), function (g) { chands[g.getAttribute("data-an")] = g; });
-    paintBar(); paintBg();
+    paintBar(); paintBg(); paintMusic();
 
     root.addEventListener("click", function (ev) {
-      if (listOpen && !ev.target.closest("[data-cm-bgl]") && !ev.target.closest("[data-cm-bglist]") && !ev.target.closest("[data-cm-bg]")) closeList();
-      var z = ev.target.closest("[data-cmz]");
-      if (z) { mode = z.getAttribute("data-cmz"); store(ZKEY, mode); lastLine = ""; Object.keys(slots).forEach(function (k) { slots[k].last = null; }); paintBar(); render(clock.now()); return; }
-      if (ev.target.closest("[data-cm-dim]")) { dim = !dim; store(DKEY, dim ? "1" : "0"); paintBar(); return; }
-      if (ev.target.closest("[data-cm-cel]")) {                           /* show or hide the celestial clock; hidden, the time fills the screen */
+      var t = ev.target;
+      if (locked) { if (t.closest("[data-cm-unlock]")) setLock(false); return; }          /* locked: nothing but the lock button is listened to */
+      if (Date.now() - unlockedAt < 450) return;                          /* the second press of a double press on the lock button must not land on a button that has just come back */
+      if (popOpen && !t.closest(".cm-bglist") && !t.closest("[data-pb],[data-cm-bg],[data-cm-bglist]")) closeList();
+      var z = t.closest("[data-cmz]");
+      if (z) { setMode(z.getAttribute("data-cmz")); return; }
+      if (t.closest("[data-cm-dim]")) { dim = !dim; store(DKEY, dim ? "1" : "0"); paintBar(); return; }
+      if (t.closest("[data-cm-cel]")) {                                   /* show or hide the celestial clock; hidden, the time fills the screen */
         dialOn = !dialOn; store(CKEY, dialOn ? null : "0"); lastLine = ""; paintBar(); render(clock.now());
         if (dialOn) (D.cosmos ? D.cosmos() : Promise.resolve()).then(place, place);
         return;
       }
-      var opt = ev.target.closest("[data-cm-bgl] [data-i]");              /* one line of the list of backgrounds */
-      if (opt) { pickBg(+opt.getAttribute("data-i")); return; }
-      if (ev.target.closest("[data-cm-bglist]")) { if (listOpen) closeList(); else openList(true); return; }
-      if (ev.target.closest("[data-cm-bg]")) {                            /* one press: the next background; two presses close together: the list of all of them */
-        if (listOpen) { closeList(); return; }
-        if (bgTimer) { clearTimeout(bgTimer); bgTimer = 0; openList(true); return; }
-        bgTimer = setTimeout(function () { bgTimer = 0; bg = (bg + 1) % BGS.length; store(BKEY, BGS[bg].id); paintBg(); }, 260);
+      var opt = t.closest(".cm-bglist [data-i]");                         /* one line of one of the lists */
+      if (opt) { pick(opt.parentNode.getAttribute("data-pop"), +opt.getAttribute("data-i")); return; }
+      if (t.closest("[data-cm-bglist]")) { if (popOpen === "bg") closeList(); else openList("bg", true); return; }
+      if (t.closest("[data-cm-clklist]")) { if (popOpen === "clk") closeList(); else openList("clk", true); return; }
+      if (t.closest("[data-cm-bg]")) { tapOrTwice("bg", function () { bg = (bg + 1) % BGS.length; store(BKEY, BGS[bg].id); paintBg(); }); return; }   /* one press: the next background; two presses close together: the list of all of them */
+      if (t.closest("[data-cm-clk]")) {                                   /* the same, for the clocks (a phone, with the celestial clock shown) */
+        tapOrTwice("clk", function () { var at = CLOCKS.map(function (c) { return c[0]; }).indexOf(mode); setMode(CLOCKS[(at + 1) % CLOCKS.length][0]); });
         return;
       }
-      var lay = ev.target.closest("[data-cm-lay]");
+      if (t.closest("[data-cm-mus]")) {                                   /* one press: the three songs in turn, round and round, or stop; two presses: choose one song, which then repeats */
+        tapOrTwice("mus", function () { if (mOn) stopMusic(); else startTrack(0, false); });
+        return;
+      }
+      var lay = t.closest("[data-cm-lay]");
       if (lay) {
         var to = layoutNow() === "side" ? "stack" : "side", a = autoLayout();
         pref = to === a ? null : { f: to, auto: a }; store(LKEY, pref ? to + ":" + a : null);
         paintBar(); return;
       }
-      var sv = ev.target.closest("[data-cm-save]");
+      var sv = t.closest("[data-cm-save]");
       if (sv) { saveShot(sv); return; }
-      if (ev.target.closest("[data-cm-full]")) { toggleFull(); return; }
-      if (ev.target.closest("[data-cm-close]")) closeMode();
+      if (t.closest("[data-cm-lock]")) { setLock(true); return; }
+      if (t.closest("[data-cm-full]")) { toggleFull(); return; }
+      if (t.closest("[data-cm-close]")) closeMode();
     });
     root.addEventListener("contextmenu", function (ev) {                  /* a long press on a phone, or the right button: the list as well */
-      if (ev.target.closest("[data-cm-bg]")) { ev.preventDefault(); if (bgTimer) { clearTimeout(bgTimer); bgTimer = 0; } openList(true); }
+      if (locked) { ev.preventDefault(); return; }
+      var pb = ev.target.closest("[data-cm-bg],[data-cm-clk],[data-cm-mus]");
+      if (pb) { var k = pb.hasAttribute("data-cm-bg") ? "bg" : pb.hasAttribute("data-cm-clk") ? "clk" : "mus"; ev.preventDefault(); if (timers[k]) { clearTimeout(timers[k]); timers[k] = 0; } openList(k, true); }
     });
-    listEl.addEventListener("keydown", function (ev) {
-      var items = Array.prototype.slice.call(listEl.querySelectorAll("[data-i]")), at = items.indexOf(document.activeElement), k = ev.key;
-      if (k === "ArrowDown" || k === "ArrowUp") { ev.preventDefault(); items[(Math.max(at, 0) + (k === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
-      else if (k === "Home" || k === "End") { ev.preventDefault(); items[k === "Home" ? 0 : items.length - 1].focus(); }
-      else if (k === "Enter" || k === " ") { ev.preventDefault(); if (at >= 0) pickBg(at); }
-      else if (k === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeList(true); }
-      else if (k === "Tab") { ev.preventDefault(); ev.stopPropagation(); closeList(true); }
+    Object.keys(lists).forEach(function (k) {
+      lists[k].el.addEventListener("keydown", function (ev) {
+        var el = lists[k].el, items = Array.prototype.slice.call(el.querySelectorAll("[data-i]")), at = items.indexOf(document.activeElement), key = ev.key;
+        if (key === "ArrowDown" || key === "ArrowUp") { ev.preventDefault(); items[(Math.max(at, 0) + (key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
+        else if (key === "Home" || key === "End") { ev.preventDefault(); items[key === "Home" ? 0 : items.length - 1].focus(); }
+        else if (key === "Enter" || key === " ") { ev.preventDefault(); if (at >= 0) pick(k, at); }
+        else if (key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeList(true); }
+        else if (key === "Tab") { ev.preventDefault(); ev.stopPropagation(); closeList(true); }
+      });
     });
     root.addEventListener("keydown", function (ev) {                      /* keep Tab inside the overlay */
       if (ev.key !== "Tab") return;
@@ -1013,7 +1040,7 @@ var ORN = (function () {
       else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
     });
     clock.on(function (ms) { render(ms); });
-    document.addEventListener("keydown", function (ev) { if (open && ev.key === "Escape" && !fsEl()) closeMode(); });
+    document.addEventListener("keydown", function (ev) { if (open && ev.key === "Escape" && !fsEl() && !locked) closeMode(); });
     ["fullscreenchange", "webkitfullscreenchange"].forEach(function (t) { document.addEventListener(t, paintBar); });
     if (tall) { if (tall.addEventListener) tall.addEventListener("change", paintBg); else if (tall.addListener) tall.addListener(paintBg); }
     if (wide) { if (wide.addEventListener) wide.addEventListener("change", paintBar); else if (wide.addListener) wide.addListener(paintBar); }
@@ -1032,6 +1059,16 @@ var ORN = (function () {
       cb.title = ct; cb.setAttribute("aria-label", ct);
     }
     Array.prototype.forEach.call(root.querySelectorAll("[data-cmz]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cmz") === mode)); });
+    var ck = root.querySelector("[data-cm-clk]");                          /* the one-button form of the clocks (phone, celestial clock shown) */
+    if (ck) {
+      var cn = "", cx = "", ci;
+      for (ci = 0; ci < CLOCKS.length; ci++) if (CLOCKS[ci][0] === mode) cn = CLOCKS[ci][1];
+      cx = CLOCKS[(Math.max(0, CLOCKS.map(function (c) { return c[0]; }).indexOf(mode)) + 1) % CLOCKS.length][1];
+      root.querySelector("[data-cm-clkn]").textContent = cn;
+      var ctip = "Clock: " + cn + ". Press for " + cx + ", or press twice to choose from the list"; ck.title = ctip; ck.setAttribute("aria-label", ctip);
+      if (lists.clk) Array.prototype.forEach.call(lists.clk.el.querySelectorAll("[data-i]"), function (li) { li.setAttribute("aria-selected", String(CLOCKS[+li.getAttribute("data-i")][0] === mode)); });
+    }
+    if (popOpen) { var pa = root.querySelector(lists[popOpen].anchor); if (!pa || !pa.offsetWidth) closeList(); }     /* the list's button went away (a screen turned, the celestial clock hidden) */
     var d = root.querySelector("[data-cm-dim]"); if (d) d.setAttribute("aria-pressed", String(dim));
     var f = root.querySelector("[data-cm-full]"); if (f) f.setAttribute("aria-pressed", String(!!fsEl()));
     var L = layoutNow(), lb = root.querySelector("[data-cm-lay]");
@@ -1069,34 +1106,121 @@ var ORN = (function () {
     } else { s.backgroundImage = ""; s.backgroundSize = ""; s.backgroundPosition = ""; s.backgroundRepeat = ""; }
     if (name) name.textContent = b.name;
     if (bt) { var nx = BGS[(bg + 1) % BGS.length].name, tip = "Background: " + b.name + ". Press for " + nx + ", or press twice to choose from the list"; bt.title = tip; bt.setAttribute("aria-label", tip); }
-    if (listEl) Array.prototype.forEach.call(listEl.querySelectorAll("[data-i]"), function (li) { li.setAttribute("aria-selected", String(+li.getAttribute("data-i") === bg)); });
+    if (lists.bg) Array.prototype.forEach.call(lists.bg.el.querySelectorAll("[data-i]"), function (li) { li.setAttribute("aria-selected", String(+li.getAttribute("data-i") === bg)); });
   }
-  function pickBg(i) {                                                    /* choose one background from the list */
-    if (i >= 0 && i < BGS.length) { bg = i; store(BKEY, BGS[bg].id); paintBg(); }
+  function setMode(m) {                                                   /* one of the clocks under the celestial clock */
+    mode = m; store(ZKEY, mode); lastLine = ""; Object.keys(slots).forEach(function (k) { slots[k].last = null; }); paintBar(); render(clock.now());
+  }
+  function tapOrTwice(which, once) {                                      /* one press does "once" after a moment; a second press close to it opens the list instead */
+    if (popOpen) { closeList(); return; }
+    if (timers[which]) { clearTimeout(timers[which]); timers[which] = 0; openList(which, true); return; }
+    timers[which] = setTimeout(function () { timers[which] = 0; once(); }, 260);
+  }
+  function pick(which, i) {                                               /* one line chosen from one of the lists */
+    if (which === "bg") { if (i >= 0 && i < BGS.length) { bg = i; store(BKEY, BGS[bg].id); paintBg(); } }
+    else if (which === "clk") { if (i >= 0 && i < CLOCKS.length) setMode(CLOCKS[i][0]); }
+    else if (which === "mus") { if (i >= 0 && i < TRACKS.length) startTrack(i, true); }
     closeList(true);
   }
-  function openList(focus) {                                              /* the list of all the backgrounds, under the Background button */
-    if (!listEl || listOpen) return;
-    var anchor = root.querySelector("[data-cm-bg]"), r = root.getBoundingClientRect(), a = anchor.getBoundingClientRect();
-    listEl.hidden = false; listOpen = true;
-    var w = listEl.offsetWidth, left = Math.max(8, Math.min(a.left - r.left, r.width - w - 8)), top = a.bottom - r.top + 6;
-    listEl.style.left = left + "px"; listEl.style.top = top + "px"; listEl.style.maxHeight = Math.max(120, r.height - top - 10) + "px";
-    var lb = root.querySelector("[data-cm-bglist]"); if (lb) lb.setAttribute("aria-expanded", "true");
-    var cur = listEl.querySelector('[aria-selected="true"]'); if (focus && cur) { cur.focus(); if (cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" }); }
+  function openList(which, focus) {                                       /* a list, under the button it belongs to */
+    var L = lists[which];
+    if (!L || popOpen === which) return;
+    var anchor = root.querySelector(L.anchor);
+    if (!anchor || !anchor.offsetWidth) return;
+    if (popOpen) closeList();
+    var el = L.el, r = root.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+    el.hidden = false; popOpen = which;
+    var w = el.offsetWidth, left = Math.max(8, Math.min(a.left - r.left, r.width - w - 8)), top = a.bottom - r.top + 6;
+    el.style.left = left + "px"; el.style.top = top + "px"; el.style.maxHeight = Math.max(120, r.height - top - 10) + "px";
+    var tb = root.querySelector(L.toggle); if (tb) tb.setAttribute("aria-expanded", "true");
+    if (which === "mus") anchor.setAttribute("aria-expanded", "true");
+    var cur = el.querySelector('[aria-selected="true"]') || el.querySelector("[data-i]"); if (focus && cur) { cur.focus(); if (cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" }); }
   }
   function closeList(refocus) {
-    if (!listEl || !listOpen) return;
-    listEl.hidden = true; listOpen = false;
-    var lb = root.querySelector("[data-cm-bglist]"); if (lb) lb.setAttribute("aria-expanded", "false");
-    if (refocus) { var bb = root.querySelector("[data-cm-bg]"); if (bb) bb.focus(); }
+    if (!popOpen) return;
+    var L = lists[popOpen], which = popOpen;
+    L.el.hidden = true; popOpen = "";
+    var tb = root.querySelector(L.toggle); if (tb) tb.setAttribute("aria-expanded", "false");
+    var an = root.querySelector(L.anchor); if (an && which === "mus") an.setAttribute("aria-expanded", "false");
+    if (refocus && an && an.offsetWidth) an.focus();
+  }
+
+  /* The lock: the buttons go away, and nothing is listened to except the lock button, in the top right corner, until it is pressed again. The music, the clock and the
+     screen-on setting carry on. */
+  var unlockedAt = 0;
+  function setLock(on) {
+    if (!root || on === locked) return;
+    closeList(); Object.keys(timers).forEach(function (k) { if (timers[k]) { clearTimeout(timers[k]); timers[k] = 0; } });
+    locked = on; if (!on) unlockedAt = Date.now();
+    root.classList.toggle("is-locked", on); root.setAttribute("data-locked", on ? "on" : "off");
+    var target = root.querySelector(on ? "[data-cm-unlock]" : "[data-cm-lock]"); if (target) target.focus();
+    if (readEl) readEl.textContent = on ? "Screen locked. The lock button at the top right unlocks it." : "Screen unlocked.";
+  }
+
+  /* The music: audio/*.mp3, streamed. One press plays the three in turn and starts again after the last; a second press close to the first (or a long press) lists them,
+     and the one chosen repeats until it is stopped. A press while it plays stops it. Closing Clock mode stops it too. */
+  var au = null, mOn = false, mIdx = 0, mOne = -1, saidT = 0, said = "", mediaSet = false;
+  function say(t) { said = t; clearTimeout(saidT); saidT = setTimeout(function () { said = ""; paintNote(); }, 5000); paintNote(); }
+  function audioEl() {
+    if (au) return au;
+    au = new Audio(); au.preload = "none";
+    au.addEventListener("ended", function () { if (mOn && mOne < 0) startTrack((mIdx + 1) % TRACKS.length, false); });
+    au.addEventListener("error", function () { if (!mOn) return; mOn = false; paintMusic(); say("The music could not be loaded. It needs a connection."); });
+    au.addEventListener("pause", function () { if (mOn && au.paused && !au.ended) { mOn = false; paintMusic(); } });       /* stopped from outside, for example by a headset */
+    au.addEventListener("play", function () { if (!mOn) { mOn = true; paintMusic(); } });
+    return au;
+  }
+  function startTrack(i, one) {
+    var a = audioEl(), p;
+    mIdx = i; mOne = one ? i : -1; mOn = true;
+    a.loop = !!one; a.src = ROOT + TRACKS[i].src;
+    try { p = a.play(); } catch (e) { p = null; }
+    if (p && p.catch) p.catch(function (err) {
+      if (err && err.name === "AbortError") return;                       /* another song was started meanwhile */
+      if (mOn && mIdx === i) { mOn = false; paintMusic(); say("The browser would not start the music. Press the note again."); }
+    });
+    paintMusic(); mediaInfo();
+  }
+  function stopMusic() {
+    mOn = false;
+    if (au) { try { au.pause(); au.removeAttribute("src"); au.load(); } catch (e) { /* nothing to stop */ } }
+    try { if (navigator.mediaSession) navigator.mediaSession.metadata = null; } catch (e) { /* no media controls here */ }
+    paintMusic();
+  }
+  function mediaInfo() {                                                  /* the song's name on the lock screen or the headset's controls, where the browser has them */
+    try {
+      var ms = navigator.mediaSession; if (!ms || !window.MediaMetadata) return;
+      ms.metadata = new MediaMetadata({ title: TRACKS[mIdx].name, artist: "TwelveCubed, Clock mode" });
+      if (!mediaSet) {
+        mediaSet = true;
+        ms.setActionHandler("play", function () { if (au) au.play(); });
+        ms.setActionHandler("pause", function () { if (au) au.pause(); });
+        ms.setActionHandler("nexttrack", function () { startTrack((mIdx + 1) % TRACKS.length, mOne >= 0); });
+        ms.setActionHandler("previoustrack", function () { startTrack((mIdx + TRACKS.length - 1) % TRACKS.length, mOne >= 0); });
+      }
+    } catch (e) { /* no media controls here */ }
+  }
+  function paintMusic() {
+    if (!root) return;
+    var b = root.querySelector("[data-cm-mus]");
+    if (b) {
+      b.setAttribute("aria-pressed", String(mOn));
+      var tip = mOn ? TRACKS[mIdx].name + " is playing" + (mOne >= 0 ? ", on a loop" : ", then the next song") + ". Press to stop, or press twice to choose a song"
+        : "Music. Press to play the three songs in turn, or press twice to choose one";
+      b.title = tip; b.setAttribute("aria-label", tip);
+    }
+    if (lists.mus) Array.prototype.forEach.call(lists.mus.el.querySelectorAll("[data-i]"), function (li) { li.setAttribute("aria-selected", String(mOn && +li.getAttribute("data-i") === mIdx)); });
+    paintNote();
   }
   function paintNote() {
     if (!noteEl) return;
-    var w = window.TCWake;
+    var w = window.TCWake, t = "";
     if (!open) { noteEl.textContent = ""; return; }
-    if (!w || !w.supported()) noteEl.textContent = "This browser cannot keep the screen on from a web page, so it may go to sleep.";
-    else if (w.has("clock") && !w.state().holding) noteEl.textContent = w.state().refused ? "The browser would not keep the screen on (battery saver?). The clock keeps running." : "";
-    else noteEl.textContent = "";
+    if (!w || !w.supported()) t = "This browser cannot keep the screen on from a web page, so it may go to sleep.";
+    else if (w.has("clock") && !w.state().holding) t = w.state().refused ? "The browser would not keep the screen on (battery saver?). The clock keeps running." : "";
+    if (mOn) t = (t ? t + " · " : "") + "♪ " + TRACKS[mIdx].name + (mOne >= 0 ? ", on a loop" : ", then the next song");
+    if (said) t = said;
+    noteEl.textContent = t;
   }
   function toggleFull() {
     try {
@@ -1132,8 +1256,6 @@ var ORN = (function () {
         nt.s.setAttribute("transform", "rotate(" + (ss * 6).toFixed(2) + ")");
         nt.p.setAttribute("transform", "rotate(" + (still ? 0 : 15 * Math.sin(2 * Math.PI * ((((ms % 2000) + 2000) % 2000) / 2000))).toFixed(2) + " 150 250)");   /* one swing each second, the middle on every whole second */
       }
-      var bt2 = bellsText(p.h, p.mi);
-      if (bt2 !== bellLast && bellEl) { bellLast = bt2; bellEl.textContent = bt2; }
     } else if (mode === "analog" || mode === "clean") {
       var H = mode === "clean" ? chands : hands;
       if (H.h) {
@@ -1176,8 +1298,9 @@ var ORN = (function () {
   function closeMode() {
     if (!open) return;
     open = false;
-    if (bgTimer) { clearTimeout(bgTimer); bgTimer = 0; }
-    closeList();
+    Object.keys(timers).forEach(function (k) { if (timers[k]) { clearTimeout(timers[k]); timers[k] = 0; } });
+    closeList(); stopMusic();
+    if (locked) { locked = false; root.classList.remove("is-locked"); root.setAttribute("data-locked", "off"); }
     if (stage && home && home.parentNode) { home.parentNode.replaceChild(stage, home); }
     home = null; stage = null;
     root.hidden = true; document.documentElement.classList.remove("cm-lock");

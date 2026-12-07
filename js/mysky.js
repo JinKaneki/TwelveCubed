@@ -17,7 +17,7 @@
   var SIGNS = TC.SIGNS, esc = TC.esc, WHO_KEY = "tc_mysky_who", LENS_KEY = "tc_lens";
   var LEDE_PLAIN = "Today’s sky laid over your own three lights. A reflection, not a forecast.";
   var LEDE_ESO = "Today’s sky laid over your own three lights, read through the esoteric lens: one tradition’s framework, after Alice A. Bailey, in our own words. A reflection, not a forecast.";
-  var LENS_HINT = "Plain is the everyday reading, with a closed Esoteric lens drop-down under each part. Esoteric reads every part in that voice, and Save it all then saves that version.";
+  var LENS_HINT = "Exoteric is the everyday reading, with a closed Esoteric lens drop-down under each part. Esoteric reads every part in that voice, and Save it all then saves that version.";
   var E = null, Astro = null, libs = null;
 
   /* ---------- the sky engine, loaded in the same order as TC.loadSky (Chiron before the ephemeris, so the wheel keeps it) ---------- */
@@ -339,6 +339,24 @@
     return out;
   }
 
+  /* the rays the three lights touch: how often each ray comes up for the signs of your Sun, Moon and Rising and for the planets that rule them.
+     "One way to look", said so in the text; in the Esoteric reading it is part of the page, in the Exoteric reading it sits in a closed drop-down. */
+  function rayTally(d, eso, dd) {
+    var X = window.TCEso, L = d.natal.lights, lights = [], t, lines, detail;
+    if (!X || !X.tally) return "";
+    ["sun", "moon", "rising"].forEach(function (k) { if (L[k]) lights.push({ label: LNAME[k], sign: L[k].sign }); });
+    if (!lights.length) return "";
+    t = X.tally(lights); lines = X.tallyLines(t);
+    if (!lines.length) return "";
+    detail = X.tallyDetail(t).join(" ");
+    if (eso) {
+      return '<h3 class="ms-h3">The rays your lights touch: one way to look</h3><p class="ms-line">' + esc(lines.join(" ")) + '</p><p class="ms-line">' + esc(detail) +
+        '</p><p class="hint ms-miss">' + esc(X.TALLY_NOTE) + "</p>";
+    }
+    return dd ? '<details class="ms-eso"><summary>Esoteric lens: the rays your lights touch</summary><p class="ms-eline">' + esc(lines.join(" ")) + '</p><p class="ms-eline">' + esc(detail) +
+      '</p><p class="ms-eline">' + esc(X.TALLY_NOTE) + "</p></details>" : "";
+  }
+
   /* lens: "plain" (the everyday reading, each part with a closed Esoteric lens drop-down) or "eso" (every part re-read in the esoteric voice) */
   function paint(d, lens) {
     var X = window.TCEso, eso = lens === "eso" && !!X, dd = lens !== "eso" && !!X;
@@ -387,6 +405,9 @@
         }).join("") + "</ul></details>";
       }
     }
+
+    /* the rays your three lights touch: a count, "one way to look" (js/esoteric.js tally) */
+    h += rayTally(d, eso, dd);
 
     /* planets touching the lights, by degree */
     h += '<h3 class="ms-h3">Touching your lights today</h3>';
@@ -475,7 +496,7 @@
       }
       h += '<button type="button" class="act-btn ms-refresh" data-ms-refresh>Update now</button></div>';
       h += '<div class="ms-lens" role="group" aria-label="Reading voice"><span class="ms-lens-l">Read it</span>' +
-        [["plain", "Plain"], ["eso", "Esoteric"]].map(function (k) {
+        [["plain", "Exoteric"], ["eso", "Esoteric"]].map(function (k) {
           return '<button type="button" class="ms-lens-b" data-ms-lens="' + k[0] + '" aria-pressed="' + (lens === k[0]) + '">' + k[1] + "</button>";
         }).join("") + '</div><p class="hint ms-lens-h">' + esc(LENS_HINT) + ' <a href="https://www.lucistrust.org/" target="_blank" rel="noopener">Lucis Trust</a></p>';
       top.innerHTML = h;

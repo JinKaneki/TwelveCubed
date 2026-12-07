@@ -302,7 +302,7 @@
     }
 
     /* The festival moon (js/festival.js): the full moon of the month shown, named by the Sun's sign as Lucis Trust names it, with the festival it keeps.
-       A closed drop-down, like every esoteric note on the site; it starts open if the reader chose the Esoteric voice on My sky today (localStorage tc_lens). */
+       A closed drop-down, like every esoteric note on the site; on a wide screen it starts open if the reader chose the Esoteric voice on My sky today (localStorage tc_lens); on a phone it always starts closed. */
     var festBox = $("[data-mc-fest]"), festAsked = false;
     function lensOn() { try { return localStorage.getItem("tc_lens") === "eso"; } catch (e) { return false; } }
     function paintFest(model) {
@@ -321,7 +321,8 @@
       });
       festBox.innerHTML = "<summary>The festival moon: " + infos.map(function (o) { return esc(F.label(o.i)); }).join(" and ") + "</summary>" + html + '<p class="mc-fn-note">' + esc(F.NOTE) + "</p>";
       festBox.hidden = false;
-      if (wasOpen || (!festBox.hasAttribute("data-seen") && lensOn())) festBox.open = true;
+      var phone = !!(window.matchMedia && window.matchMedia("(max-width: 40rem)").matches);        /* on a phone it stays closed until it is tapped, whichever voice was chosen */
+      if (wasOpen || (!phone && !festBox.hasAttribute("data-seen") && lensOn())) festBox.open = true;
       festBox.setAttribute("data-seen", "1");
     }
 

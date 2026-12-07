@@ -410,7 +410,7 @@
     var stageEl = root.querySelector("[data-stage]"), stage = stageEl && stageEl.getBoundingClientRect().width > 0 ? stageEl : null;      /* hidden with the Celestial clock button: left out */
     var dialSvg = stage && stage.querySelector("svg"), timeEl = root.querySelector("[data-cm-time]"), anEl = root.querySelector("[data-cm-analog]");
     var cleanEl = root.querySelector("[data-cm-clean]"), cleanSvg = cleanEl && !cleanEl.hidden ? cleanEl.querySelector("svg") : null;
-    var natEl = root.querySelector("[data-cm-naut]"), natSvg = natEl && !natEl.hidden ? natEl.querySelector("svg") : null, bellsEl = natSvg ? natEl.querySelector("[data-cm-bells]") : null;
+    var natEl = root.querySelector("[data-cm-naut]"), natSvg = natEl && !natEl.hidden ? natEl.querySelector("svg") : null;
     var showTime = timeEl && !timeEl.hidden, showAn = anEl && !anEl.hidden && anEl.querySelector(".an-face");
     var bgUrl = null, bgShade = 0, m;
     if (!noPhotos && root.getAttribute("data-bg") !== "oled") {
@@ -486,12 +486,11 @@
         lx.save(); lx.shadowColor = "rgba(0,0,0,0.85)"; lx.shadowBlur = 5 * S; lx.shadowOffsetY = 1 * S; lx.drawImage(cleanImg, cr.x, cr.y, cr.w, cr.h); lx.restore();
         lx.drawImage(cleanImg, cr.x, cr.y, cr.w, cr.h);
       }
-      if (natImg) {                                                         /* the nautical clock: glass, with a soft shadow under it, and the ship's bells under that */
+      if (natImg) {                                                         /* the nautical clock: glass, with a soft shadow under it */
         var nr2 = rel(natSvg);
         lx.save(); lx.shadowColor = "rgba(0,0,0,0.7)"; lx.shadowBlur = 7 * S; lx.shadowOffsetY = 3 * S; lx.drawImage(natImg, nr2.x, nr2.y, nr2.w, nr2.h); lx.restore();
         lx.save(); lx.shadowColor = "rgba(255,150,40,0.14)"; lx.shadowBlur = 18 * S; lx.drawImage(natImg, nr2.x, nr2.y, nr2.w, nr2.h); lx.restore();
         lx.drawImage(natImg, nr2.x, nr2.y, nr2.w, nr2.h);
-        if (bellsEl) drawText(lx, bellsEl, 1);
       }
       if (date) drawText(lx, date, 1);
       if (dim) { lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "source-atop"; lx.fillStyle = "rgba(0,0,0,0.5)"; lx.fillRect(0, 0, lay.width, lay.height); lx.globalCompositeOperation = "source-over"; }

@@ -137,6 +137,25 @@
     if (chosen()) Wake.on("menu").then(function (ok) { if (!ok) arm(); });
   })();
 
+  /* R46: a clock icon to the left of the eye, on every page: it opens Clock mode. On the Daily page that is the Clock mode button there; on any other page
+     it goes to the Daily page, which opens Clock mode as soon as it has loaded (the "#clock" address). */
+  (function clockButton() {
+    var tools = document.querySelector(".masthead-tools");
+    if (!tools || tools.querySelector(".clock-toggle")) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "clock-toggle";
+    b.title = "Clock mode: a full-screen dark clock"; b.setAttribute("aria-label", "Open Clock mode, a full-screen dark clock");
+    b.innerHTML = '<svg class="wk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.6 2.2"/></svg>';
+    var anchor = tools.querySelector(".wake-toggle") || tools.querySelector(".theme-toggle");
+    if (anchor) tools.insertBefore(b, anchor); else tools.insertBefore(b, tools.firstChild);
+    b.addEventListener("click", function () {
+      var here = document.querySelector(".cm-open");                      /* the Daily page: its own button */
+      if (here) { here.click(); return; }
+      var root = document.body.getAttribute("data-root") || "";
+      window.location.href = root + "daily/index.html#clock";
+    });
+  })();
+
   /* ---------- mobile menu ---------- */
   var nav = document.getElementById("site-nav");
   var burger = document.querySelector(".nav-toggle");

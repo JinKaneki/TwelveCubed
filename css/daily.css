@@ -793,9 +793,8 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
 .cm-naut { width: var(--cm-nw, 12rem); display: flex; flex-direction: column; align-items: center; }
 .cm-naut[hidden] { display: none; }
 .cm-naut svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 18px rgba(255, 150, 40, 0.14)); }
-.cm-bells { margin: 0.45rem 0 0; min-height: 1.3em; width: max-content; max-width: 94vw; text-align: center; font: italic 400 clamp(0.88rem, 2.3vh, 1.08rem)/1.3 var(--display, Georgia, serif); letter-spacing: 0.03em; color: #f1dfa8; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
 /* the clock is 300 wide and 370 high (1.233 times as high as it is wide); the dial over it takes what is left */
-.clockmode[data-mode="nautical"] { --cm-nw: min(calc(var(--cm-an) * 1.25), 92vw); --cm-under: calc(var(--cm-nw) * 1.234 + 3.1rem); }
+.clockmode[data-mode="nautical"] { --cm-nw: min(calc(var(--cm-an) * 1.25), 92vw); --cm-under: calc(var(--cm-nw) * 1.234 + 1.2rem); }
 .clockmode[data-mode="nautical"][data-layout="side"] { --cm-nw: min(calc((100vh - 8.4rem) / 1.234), 40vw); }
 .clockmode[data-mode="nautical"][data-dial="off"], .clockmode[data-mode="nautical"][data-dial="off"][data-layout="side"] { --cm-nw: min(calc((100vh - 8.4rem) / 1.234), 92vw); }
 @supports (width: 1cqw) {
@@ -819,7 +818,7 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
 .cm-bglist li:focus-visible { outline: 2px solid var(--cm-o); outline-offset: -2px; background: rgba(255, 163, 26, 0.16); }
 @media (prefers-reduced-motion: reduce) { .cm-naut svg { filter: none; } }
 /* the date line (and the saved picture, which is drawn from it) is a little smaller on a phone */
-@media (max-width: 30rem) { .cm-date { font-size: 0.74rem; letter-spacing: 0.02em; } .cm-note { font-size: 0.72rem; } .cm-bells { font-size: 0.86rem; } }
+@media (max-width: 30rem) { .cm-date { font-size: 0.74rem; letter-spacing: 0.02em; } .cm-note { font-size: 0.72rem; } }
 @media (orientation: landscape) and (max-height: 34rem) { .cm-date { font-size: 0.74rem; letter-spacing: 0.02em; } }
 
 /* ---------------------------------------------------------------- R44: the festival moon in the Moon calendar (js/festival.js) */
@@ -837,3 +836,32 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
 .mc-fest .mc-fn a { color: var(--rota-ink); }
 .mc-fest p.mc-fn-note { margin: 0 0 0.8rem; font-size: 0.8rem; line-height: 1.5; color: var(--paper-faint); }
 @media print { .mc-fest { display: none; } }
+
+/* ---------------------------------------------------------------- R46: the clocks list on a phone, the music button, the lock */
+.cm-split.cm-clkx { display: none; }
+.cm-clkb [data-cm-clkn] { color: var(--cm-oh); }
+.cm-mus .cm-ic, .cm-lockb .cm-ic { width: 1.1rem; height: 1.1rem; }
+.cm-mus .cm-lw, .cm-lockb .cm-lw { display: none; }                      /* the note and the padlock need no word; their titles say what they do */
+@media (min-width: 30.01rem) and (min-height: 34.01rem) { .cm-mus, .cm-lockb { padding: 0.55rem 0.72rem; } }
+@media (max-width: 94rem) { .cm-lay .cm-lw { display: none; } }          /* on a 1366-wide laptop the whole bar still fits on one line: Rotate shows its picture only */
+/* a phone, or a short wide window, with the celestial clock shown: the five clocks become one button with a list beside it, which makes the bar shorter */
+@media (max-width: 30rem) {
+  .clockmode[data-dial="on"] .cm-seg { display: none; }
+  .clockmode[data-dial="on"] .cm-split.cm-clkx { display: inline-flex; }
+}
+@media (orientation: landscape) and (max-height: 34rem) {
+  .clockmode[data-dial="on"] .cm-seg { display: none; }
+  .clockmode[data-dial="on"] .cm-split.cm-clkx { display: inline-flex; }
+}
+/* the lock: every button goes, and only the lock button stays, in the top right corner */
+.cm-corner { display: none; position: absolute; z-index: 6; top: max(0.7rem, env(safe-area-inset-top)); right: max(0.8rem, env(safe-area-inset-right)); width: 2.6rem; height: 2.6rem; padding: 0;
+  align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(207, 216, 220, 0.3); background: rgba(0, 0, 0, 0.4); color: #cfd8dc; cursor: pointer; opacity: 0.6; touch-action: manipulation; }
+.cm-corner .cm-ic { width: 1.2rem; height: 1.2rem; }
+.cm-corner:hover, .cm-corner:focus-visible { opacity: 1; background: rgba(207, 216, 220, 0.16); }
+.cm-corner:focus-visible { outline: 2px solid var(--cm-o); outline-offset: 2px; }
+.clockmode.is-locked .cm-corner { display: inline-flex; }
+.clockmode.is-locked .cm-bar, .clockmode.is-locked .cm-bglist { display: none; }
+.clockmode.is-locked .cm-body, .clockmode.is-locked .cm-date, .clockmode.is-locked .cm-note { pointer-events: none; }
+.clockmode.is-locked { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.clockmode.is-dim .cm-corner { opacity: 0.35; }
+@media print { .cm-corner { display: none; } }
