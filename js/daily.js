@@ -798,7 +798,7 @@ var ORN = (function () {
     { id: "yochanan", name: "Yochanan", img: "img/clock-yochanan.jpg", tall: "img/clock-yochanan-mobile.jpg", pos: "50% 50%", shade: 0.12 },
     { id: "cosmic", name: "Cosmic Spirit", img: "img/clock-cosmic.jpg", tall: "img/clock-cosmic-mobile.jpg", pos: "50% 50%", shade: 0.55 },
     { id: "cape", name: "The Cape", img: "img/clock-cape.jpg", tall: "img/clock-cape-mobile.jpg", pos: "50% 50%", shade: 0.42 },
-    { id: "aztec", name: "Aztec", img: "img/clock-aztec.jpg", tall: "img/clock-aztec-mobile.jpg", pos: "50% 50%", shade: 0.5 }
+    { id: "aztec", name: "Aztec", img: "img/clock-aztec.jpg", tall: "img/clock-aztec-tlaloc-mobile.png", pos: "50% 50%", shade: 0.5 }
   ];
   /* the three songs of Clock mode (audio/), by the names they were given; streamed, never saved for offline use */
   var TRACKS = [

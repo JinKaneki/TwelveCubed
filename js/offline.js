@@ -138,7 +138,7 @@
       '<div class="off-install" data-off-install></div>' +
       '<div class="off-lib" data-off-lib hidden>' +
         "<h3>Keep the library on this device</h3>" +
-        '<p class="off-lede">The app itself is saved automatically and is small. The big parts are saved only when you ask. Choose what to keep, then save. Saving can be paused by closing the page, and picks up where it stopped next time.</p>' +
+        '<p class="off-lede">The app itself is saved automatically and is small. The big parts are saved only when you ask. The two small parts are ticked for you; tick the Torah and Zohar or the 1,728 portraits yourself if you want them too, then save. Saving can be paused by closing the page, and picks up where it stopped next time.</p>' +
         '<ul class="off-groups" data-off-groups></ul>' +
         '<div class="off-actions"><button type="button" class="off-btn off-primary" data-act="save">Save for offline</button><button type="button" class="off-btn" data-act="cancel" hidden>Stop</button><button type="button" class="off-btn" data-act="remove">Remove what is saved</button></div>' +
         '<progress class="off-bar" data-off-bar max="1" value="0" hidden></progress>' +
@@ -148,7 +148,7 @@
     var el = { state: $("[data-off-state]", host), install: $("[data-off-install]", host), lib: $("[data-off-lib]", host), groups: $("[data-off-groups]", host),
       save: $('[data-act="save"]', host), cancel: $('[data-act="cancel"]', host), remove: $('[data-act="remove"]', host), bar: $("[data-off-bar]", host),
       msg: $("[data-off-msg]", host), store: $("[data-off-store]", host) };
-    var pre = null, meta = {}, running = false, stop = false;
+    var pre = null, meta = {}, running = false, stop = false, picked = {}, TICKED = { art: 1, pairs: 1 };      // only the two small parts start ticked; the big ones are ticked by the reader
     var ver = $("[data-off-ver]", host);
 
     function paintVersion(res) {
@@ -212,8 +212,9 @@
     function paintGroups() {
       el.groups.innerHTML = Object.keys(pre.groups).map(function (id) {
         var g = pre.groups[id], n = have(g), all = g.files.length, left = g.files.filter(function (f) { return meta[f[0]] !== f[1]; }).reduce(function (a, f) { return a + f[2]; }, 0);
+        var on = n === all ? false : (id in picked ? picked[id] : !!TICKED[id]);
         var status = n === all ? "all saved" : n ? num(n) + " of " + num(all) + " saved" : "not saved";
-        return '<li><label><input type="checkbox" data-g="' + id + '"' + (n === all ? "" : " checked") + ' ' + (running ? "disabled" : "") + '> <span class="off-gl"><b>' + esc(g.label) + "</b> <span>" + esc(g.note) + '</span></span> <span class="off-gs">' + status + (left ? ", " + mb(left) + " to save" : "") + "</span></label></li>";
+        return '<li><label><input type="checkbox" data-g="' + id + '"' + (on ? " checked" : "") + ' ' + (running ? "disabled" : "") + '> <span class="off-gl"><b>' + esc(g.label) + "</b> <span>" + esc(g.note) + '</span></span> <span class="off-gs">' + status + (left ? ", " + mb(left) + " to save" : "") + "</span></label></li>";
       }).join("");
     }
     function paintStore() {
@@ -277,6 +278,7 @@
         el.msg.textContent = (e && e.name === "QuotaExceededError") ? "There is not enough room on this device. Choose fewer parts." : "Saving did not finish. Press Save again to continue.";
       });
     }
+    el.groups.addEventListener("change", function (ev) { var g = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-g"); if (g) picked[g] = ev.target.checked; });
     el.save.addEventListener("click", save);
     el.cancel.addEventListener("click", function () { stop = true; el.msg.textContent = "Stopping…"; });
     el.remove.addEventListener("click", function () {
