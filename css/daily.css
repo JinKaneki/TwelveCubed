@@ -844,14 +844,14 @@ html.cm-lock, html.cm-lock body { overflow: hidden; }
 .cm-mus .cm-lw, .cm-lockb .cm-lw { display: none; }                      /* the note and the padlock need no word; their titles say what they do */
 @media (min-width: 30.01rem) and (min-height: 34.01rem) { .cm-mus, .cm-lockb { padding: 0.55rem 0.72rem; } }
 @media (max-width: 94rem) { .cm-lay .cm-lw { display: none; } }          /* on a 1366-wide laptop the whole bar still fits on one line: Rotate shows its picture only */
-/* a phone, or a short wide window, with the celestial clock shown: the five clocks become one button with a list beside it, which makes the bar shorter */
+/* a phone, or a short wide window: the five clocks are always one "My clock" button with a list beside it (the celestial clock on or off), which keeps the bar short */
 @media (max-width: 30rem) {
-  .clockmode[data-dial="on"] .cm-seg { display: none; }
-  .clockmode[data-dial="on"] .cm-split.cm-clkx { display: inline-flex; }
+  .clockmode .cm-seg { display: none; }
+  .clockmode .cm-split.cm-clkx { display: inline-flex; }
 }
 @media (orientation: landscape) and (max-height: 34rem) {
-  .clockmode[data-dial="on"] .cm-seg { display: none; }
-  .clockmode[data-dial="on"] .cm-split.cm-clkx { display: inline-flex; }
+  .clockmode .cm-seg { display: none; }
+  .clockmode .cm-split.cm-clkx { display: inline-flex; }
 }
 /* the lock: every button goes, and only the lock button stays, in the top right corner */
 .cm-corner { display: none; position: absolute; z-index: 6; top: max(0.7rem, env(safe-area-inset-top)); right: max(0.8rem, env(safe-area-inset-right)); width: 2.6rem; height: 2.6rem; padding: 0;
