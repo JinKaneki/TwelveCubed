@@ -1573,6 +1573,23 @@ html[data-wheel="on"] .kt-wheel img { animation-play-state: running; }
 }
 @media (prefers-reduced-motion: reduce) { .kt-wheel img { animation: none; } }
 @media print { .kt-wheel img { animation: none; } }
+/* Sacred Temple: the large anatomy picture under Know Thyself. Full width of the page on a phone, a tall sheet on a wide screen, tap to open the big version */
+.sacredtemple { width: 100%; margin: clamp(2.4rem, 6vw, 4.4rem) 0 clamp(1.4rem, 4vw, 2.4rem); padding: 0 var(--gutter, 1.2rem); text-align: center; }
+.sacredtemple .st-title { margin: 0 0 0.7em; font: italic 400 clamp(1.5rem, 4.4vw, 2.1rem)/1.15 var(--display); letter-spacing: 0.05em; color: var(--rota-ink); text-shadow: 0 0 1em var(--rota-glow); text-transform: none; }
+.st-figure { width: min(64rem, 100%); margin: 0 auto; }
+.st-link { display: block; line-height: 0; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px var(--rota-ink), 0 0 2.4rem var(--rota-glow), 0 0.4rem 1.6rem rgba(0, 0, 0, 0.28); cursor: zoom-in; overflow: hidden; }
+.st-link img { display: block; width: 100%; height: auto; }
+.st-link:focus-visible { outline: 3px solid var(--rota-ink); outline-offset: 4px; }
+.st-figure figcaption { margin: 0.9rem auto 0; max-width: 44rem; font-size: 0.92rem; line-height: 1.5; opacity: 0.85; }
+.st-figure figcaption a { text-decoration: underline; text-underline-offset: 0.18em; }
+@media (max-width: 40rem) {
+  .sacredtemple { padding: 0; }                                         /* edge to edge on a phone: the picture is as wide as the page */
+  .sacredtemple .st-title { padding: 0 var(--gutter, 1.2rem); }
+  .st-figure { width: 100%; }
+  .st-link { border-radius: 0; box-shadow: 0 0 1.6rem var(--rota-glow); }
+  .st-figure figcaption { padding: 0 var(--gutter, 1.2rem); }
+}
+
 /* the two eyes of Horus on About: the picture and its mirror, facing each other (on the paper plaque like the other pictures of that page) */
 .about-page .egy-eyes { max-width: 40rem; }
 .egy-eyes .eyes-row { display: flex; align-items: center; justify-content: center; gap: clamp(0.4rem, 3vw, 1.6rem); }
