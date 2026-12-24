@@ -1548,28 +1548,26 @@ html { scroll-padding-top: 5rem; }
   .kl-maat { width: 11.6em; margin: 0.6em 0 0; }
   .kl-ankh { height: 23em; }
 }
-/* R45: Know Thyself. The round chart between the sky and the Eye of Horus; the two jackals look at each other across it as Ma'at does across the ankh, and on a phone they lie
+/* R45: Know Thyself. The round chart between the sky and the Eye of Horus; the two tigers (they were jackals until R49) look at each other across it as Ma'at does across the ankh, and on a phone they stand
    under it. The wheel turns, very slowly, while the Turn the wheel button of the dial is on (js/dial.js sets data-wheel="on" on the page; it is paused, not reset, when that is off). */
 .knowself { --kt-glow: rgba(255, 166, 38, 0.34); width: 100%; margin: clamp(2.4rem, 6vw, 4.4rem) 0 clamp(1.4rem, 4vw, 2.4rem); padding: 0 var(--gutter, 1.2rem); text-align: center; }
 :root[data-theme="light"] .knowself { --kt-glow: rgba(173, 97, 0, 0.26); }
 .knowself .kt-title { margin: 0 0 0.7em; font: italic 400 clamp(1.5rem, 4.4vw, 2.1rem)/1.15 var(--display); letter-spacing: 0.05em; color: var(--rota-ink); text-shadow: 0 0 1em var(--rota-glow); text-transform: none; }
 .kt-frame { --kt-e: clamp(5px, calc((100vw - 2 * var(--gutter, 1.2rem)) / 87), 17px); display: flex; align-items: flex-end; justify-content: space-between; width: calc(87 * var(--kt-e)); max-width: 100%; margin: 0 auto; }
-.kt-jackal { flex: none; display: block; width: calc(23 * var(--kt-e)); height: auto; margin: 0 calc(0.2 * var(--kt-e)) calc(1.6 * var(--kt-e)); pointer-events: none; }
-.kt-jackal-l { transform: scaleX(-1); }      /* the picture looks to the left, so the left one is turned to look at the wheel */
-.kt-jackal.kt-night { filter: drop-shadow(0 0 calc(0.9 * var(--kt-e)) var(--kt-glow)); }
+.kt-tiger { flex: none; display: block; width: calc(23 * var(--kt-e)); height: auto; margin: 0 calc(0.2 * var(--kt-e)) calc(1.6 * var(--kt-e)); pointer-events: none; }
+.kt-tiger-l { transform: scaleX(-1); }      /* the picture looks to the left, so the left one is turned to look at the wheel */
+.kt-tiger { filter: drop-shadow(0 0 calc(0.9 * var(--kt-e)) var(--kt-glow)); }
 .kt-wheel { flex: 1 1 auto; min-width: 0; max-width: calc(40 * var(--kt-e)); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 calc(2.6 * var(--kt-e)) var(--kt-glow), 0 0 0 1px var(--kt-glow); }
 .kt-wheel img { display: block; width: 100%; height: auto; border-radius: 50%; animation: tc-spin 240s linear infinite; animation-play-state: paused; will-change: transform; }
 html[data-wheel="on"] .kt-wheel img { animation-play-state: running; }
-.knowself .kt-day { display: none; }
-:root[data-theme="light"] .knowself .kt-night { display: none; }
-:root[data-theme="light"] .knowself .kt-day { display: block; filter: drop-shadow(0 0.2em 0.5em rgba(8, 16, 74, 0.2)); }
+:root[data-theme="light"] .knowself .kt-tiger { filter: drop-shadow(0 0.2em 0.5em rgba(8, 16, 74, 0.2)); }
 .kt-rule { position: relative; width: min(40rem, calc(100% - 2 * var(--gutter, 1.2rem))); height: 1px; margin: clamp(2.2rem, 6vw, 3.6rem) auto 0; border: 0; background: linear-gradient(90deg, transparent, var(--rota-ink) 18%, var(--rota-ink) 82%, transparent); opacity: 0.75; }
 .kt-rule::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.62rem; height: 0.62rem; margin: -0.31rem 0 0 -0.31rem; transform: rotate(45deg); background: var(--ground); border: 1px solid var(--rota-ink); }
 @media (max-width: 40rem) {
   .kt-frame { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0.2rem 0.6rem; width: 100%; }
   .kt-wheel { grid-column: 1 / -1; order: -1; width: min(100%, 28rem); max-width: none; margin: 0 auto 0.6rem; }
-  .kt-jackal { width: 100%; max-width: 12.5rem; margin: 0; justify-self: center; }
-  .kt-jackal-l { justify-self: end; } .kt-jackal-r { justify-self: start; }
+  .kt-tiger { width: 100%; max-width: 12.5rem; margin: 0; justify-self: center; }
+  .kt-tiger-l { justify-self: end; } .kt-tiger-r { justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { .kt-wheel img { animation: none; } }
 @media print { .kt-wheel img { animation: none; } }
@@ -1769,3 +1767,13 @@ body .awake-line { flex-wrap: wrap; }                                   /* RoTao
 body .ap-row > *, body .ap-block { min-width: 0; max-width: 100%; }
 body .ap-sel, body .astro-panel select, body .astro-panel input { max-width: 100%; }
 
+/* R49: the title of the Rota wheel at the foot of the RoTao page */
+.daily-page .rc-title { margin-top: clamp(4rem, 10vw, 7rem); }
+.daily-page .rc-title + .rota-close { margin-top: clamp(1.2rem, 3.5vw, 2.2rem); }
+
+/* R49: the two tigers under the last winged figure of the Wheel of Truth, facing each other (the left one is mirrored) */
+.daily-page .rc-tigers { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: center; align-items: flex-end; gap: clamp(0.4rem, 5vw, 4rem); margin-top: clamp(0.4rem, 2.4vw, 1.6rem); }
+.rc-tiger { display: block; flex: 0 1 auto; width: min(26rem, 44%); height: auto; pointer-events: none; filter: drop-shadow(0 0 1rem rgba(255, 166, 38, 0.34)); }
+.rc-tiger-l { transform: scaleX(-1); }
+:root[data-theme="light"] .rc-tiger { filter: drop-shadow(0 0 0.9rem rgba(173, 97, 0, 0.3)); }
+@media (max-width: 40rem) { .daily-page .rc-tigers { grid-row: 4; margin-top: 0; } .rc-tiger { width: 46%; } }
