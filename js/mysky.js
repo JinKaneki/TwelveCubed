@@ -155,7 +155,7 @@
     light("sun", by.sun.lon, true);
     light("moon", by.moon.lon, !!dt.time);
     light("rising", ch.angles ? ch.angles.asc : null, full);
-    return { ms: ms, haveTime: !!dt.time, full: full, lights: lights };
+    return { ms: ms, haveTime: !!dt.time, full: full, lights: lights, angles: full && ch.angles ? { asc: ch.angles.asc, mc: ch.angles.mc } : null };
   }
 
   function compute(p, now) {
@@ -202,6 +202,8 @@
   /* ---------- the picture: the sign ring with today's planets outside it and your own lights inside, a line for each touch ----------
      The ring is turned like a birth chart: the Rising sits at 9 o'clock (Aries at 9 o'clock when the Rising is not known), signs run counterclockwise. */
   var VR = { out: 196, inn: 156, sign: 176, planet: 226, light: 134, house: 100 };
+  /* the esoteric wheel (lens "eso"): a wider ring, so the signs can be drawn large and in colour, with a thin track of house numbers inside it */
+  var VE = { out: 206, inn: 146, tr: 166, hn: 156, sign: 186, planet: 236, light: 122, house: 100, axis: 250, axl: 264 };
   var ELNAME = ["fire", "earth", "air", "water"];
   var ASPNAME = { conjunction: "Conjunction", sextile: "Sextile", square: "Square", trine: "Trine", opposition: "Opposition" };
   function pol(r, a) { var t = a * Math.PI / 180; return [r * Math.cos(t), -r * Math.sin(t)]; }
@@ -232,7 +234,40 @@
     return '<text x="' + n1(x) + '" y="' + n1(y + 4) + '" text-anchor="middle" class="msw-letter">' + PNAME[key].charAt(0) + "</text>";
   }
 
-  function wheel(d) {
+  /* a small orange square where a touch line meets the ring */
+  function pip(p) { return '<path class="msw-pip" d="M' + n1(p[0] - 3) + " " + n1(p[1] - 3) + 'h6v6h-6z"/>'; }
+
+  /* the ring of the esoteric wheel: signs large and in the colour of their element, standing upright from the centre; a track of house numbers inside them;
+     a degree ring outside; and, when the birth time and place are known, the four angles in red */
+  function esoRing(d, th, at, rs) {
+    var h = "", i, deg, r0, len, ticks = "";
+    for (i = 0; i < 12; i++) {
+      var a0 = th(i * 30), gp = pol(VE.sign, th(i * 30 + 15)), hp = pol(VE.hn, th(i * 30 + 15)), slug = TC.slug(SIGNS[i]), rot = n1(90 - th(i * 30 + 15));
+      h += '<path class="msw-cusp" d="M' + xy(pol(VE.inn, a0)) + "L" + xy(pol(VE.out, a0)) + '"/>';
+      h += '<g transform="translate(' + xy(gp) + ") rotate(" + rot + ')"><title>' + SIGNS[i] + '</title><use href="#g-' + slug + '" class="msw-sgo" x="-17" y="-17" width="34" height="34"/>' +
+        '<use href="#g-' + slug + '" class="msw-sg msw-' + ELNAME[i % 4] + '" x="-17" y="-17" width="34" height="34"/></g>';
+      if (rs >= 0) h += '<text class="msw-hn" x="' + n1(hp[0]) + '" y="' + n1(hp[1] + 4) + '" text-anchor="middle">' + (((i - rs + 12) % 12) + 1) + "</text>";
+    }
+    h += '<circle class="msw-edge" r="' + VE.out + '"/><circle class="msw-edge msw-edge2" r="' + VE.tr + '"/><circle class="msw-edge" r="' + VE.inn + '"/>';
+    for (deg = 0; deg < 360; deg++) {
+      len = deg % 10 === 0 ? 7 : deg % 5 === 0 ? 5 : 3;
+      ticks += "M" + xy(at(VE.out, deg)) + "L" + xy(at(VE.out + len, deg));
+    }
+    h += '<path class="msw-tick" d="' + ticks + '"/>';
+    var an = d.natal.angles, L = d.natal.lights;
+    if (an && L.rising && L.rising.exact) {
+      [["AC", an.asc], ["DC", an.asc + 180], ["MC", an.mc], ["IC", an.mc + 180]].forEach(function (a) {
+        var lon = wrap(a[1]), lp = pol(VE.axl, th(lon));
+        h += '<path class="msw-cusp msw-ax" d="M' + xy(at(VE.inn, lon)) + "L" + xy(at(VE.out, lon)) + '"/>' +
+          '<path class="msw-axis" d="M' + xy(at(VE.out, lon)) + "L" + xy(at(VE.axis, lon)) + '"/>' +
+          '<text class="msw-axl" x="' + n1(lp[0]) + '" y="' + n1(lp[1] + 4.5) + '" text-anchor="middle">' + a[0] + "</text>";
+      });
+    }
+    return h;
+  }
+
+  function wheel(d, lens) {
+    var eso = lens === "eso", R = eso ? VE : VR;
     var L = d.natal.lights, sky = d.sky, i, h = "";
     var rs = L.rising ? SIGNS.indexOf(L.rising.sign) : -1;
     var ref = L.rising ? (L.rising.exact ? L.rising.lon : rs * 30 + 15) : 0;
@@ -240,6 +275,7 @@
     function at(r, lon) { return pol(r, th(lon)); }
 
     /* the sign ring */
+    if (eso) h += esoRing(d, th, at, rs); else {
     for (i = 0; i < 12; i++) {
       var a0 = th(i * 30), a1 = th(i * 30 + 30), p1 = pol(VR.out, a0), p2 = pol(VR.out, a1), p3 = pol(VR.inn, a1), p4 = pol(VR.inn, a0), gp = pol(VR.sign, th(i * 30 + 15));
       h += '<path class="msw-sec msw-' + ELNAME[i % 4] + '" d="M' + xy(p1) + "A" + VR.out + " " + VR.out + " 0 0 0 " + xy(p2) + "L" + xy(p3) + "A" + VR.inn + " " + VR.inn + " 0 0 1 " + xy(p4) + 'Z"><title>' + SIGNS[i] + "</title></path>";
@@ -247,16 +283,18 @@
       if (rs >= 0) { var hp = pol(VR.house, th(i * 30 + 15)); h += '<text class="msw-hn" x="' + n1(hp[0]) + '" y="' + n1(hp[1] + 3) + '" text-anchor="middle">' + (((i - rs + 12) % 12) + 1) + "</text>"; }
     }
     h += '<circle class="msw-edge" r="' + VR.out + '"/><circle class="msw-edge" r="' + VR.inn + '"/>';
+    }
 
     /* the touches: one line from the planet's place on the ring to the light it touches */
     var lines = "", seen = {};
     d.touches.forEach(function (t, n) {
-      var a = at(VR.inn, t.body.lon), b = at(VR.inn, t.nat.lon), w = 1.3 + 2.2 * (1 - Math.min(1, t.orb / ORB[t.body.key]));
+      var a = at(R.inn, t.body.lon), b = at(R.inn, t.nat.lon), w = 1.3 + 2.2 * (1 - Math.min(1, t.orb / ORB[t.body.key]));
       seen[t.aspect] = 1;
       lines += '<path class="msw-ch msw-a-' + t.aspect + '" data-t="' + n + '" style="stroke-width:' + n1(w) + 'px" d="M' + xy(a) + "L" + xy(b) + '"><title>' +
         PNAME[t.body.key] + " " + t.aspect + " your " + LNAME[t.light] + "</title></path>";
     });
     h += lines;
+    if (eso) d.touches.forEach(function (t) { h += pip(at(R.inn, t.body.lon)) + pip(at(R.inn, t.nat.lon)); });
 
     /* today's planets, outside the ring */
     var hit = {}, bodies = [];
@@ -264,10 +302,10 @@
     TRANSITS.forEach(function (k) { var b = sky.bodies.filter(function (x) { return x.key === k; })[0]; if (b) bodies.push({ key: k, lon: b.lon, b: b }); });
     spread(bodies, 7.2);
     bodies.forEach(function (o) {
-      var t0 = at(VR.out, o.lon), t1 = at(VR.out + 8, o.lon), g = pol(VR.planet, th(o.ang)), e = pol(VR.planet - 13, th(o.ang));
+      var t0 = at(R.out, o.lon), t1 = at(R.out + 8, o.lon), g = pol(R.planet, th(o.ang)), e = pol(R.planet - 13, th(o.ang));
       h += '<path class="msw-lead" d="M' + xy(t0) + "L" + xy(t1) + "L" + xy(e) + '"/>';
       h += '<g class="msw-p msw-p-' + o.key + (hit[o.key] ? " hit" : "") + '">' + (hit[o.key] ? '<circle class="msw-halo" cx="' + n1(g[0]) + '" cy="' + n1(g[1]) + '" r="15"/>' : "") +
-        planetMark(o.key, g[0], g[1], 23) + (o.b.retro ? '<text class="msw-rx" x="' + n1(g[0] + 11) + '" y="' + n1(g[1] + 15) + '">r</text>' : "") +
+        planetMark(o.key, g[0], g[1], eso ? 25 : 23) + (o.b.retro ? '<text class="msw-rx" x="' + n1(g[0] + 11) + '" y="' + n1(g[1] + 15) + '">r</text>' : "") +
         "<title>" + PNAME[o.key] + " " + E.dm(o.lon) + " " + o.b.sign + (o.b.retro ? " (retrograde)" : "") + "</title></g>";
     });
 
@@ -280,8 +318,8 @@
     });
     spread(lights, 12);
     lights.forEach(function (o) {
-      var on = at(VR.inn, o.lon), g = pol(VR.light, th(o.ang)), guess = !o.lt.exact;
-      h += '<path class="msw-lead msw-nl" d="M' + xy(on) + "L" + xy(at(VR.inn - 8, o.lon)) + (Math.abs(o.ang - o.lon) > 1.5 ? "L" + xy(pol(VR.light + 12, th(o.ang))) : "") + '"/>';
+      var on = at(R.inn, o.lon), g = pol(R.light, th(o.ang)), guess = !o.lt.exact;
+      h += '<path class="msw-lead msw-nl" d="M' + xy(on) + "L" + xy(at(R.inn - 8, o.lon)) + (Math.abs(o.ang - o.lon) > 1.5 ? "L" + xy(pol(R.light + 12, th(o.ang))) : "") + '"/>';
       h += '<g class="msw-n msw-n-' + o.key + (guess ? " guess" : "") + (touched[o.key] ? " hit" : "") + '"><circle class="msw-badge" cx="' + n1(g[0]) + '" cy="' + n1(g[1]) + '" r="14"/>' +
         (o.key === "rising" ? '<text class="msw-ac" x="' + n1(g[0]) + '" y="' + n1(g[1] + 4) + '" text-anchor="middle">AC</text>' : planetMark(o.key, g[0], g[1], 20)) +
         "<title>Your " + LNAME[o.key] + " in " + o.lt.sign + (guess ? " (the sign only; the exact degree is not known)" : " " + E.dm(o.lt.lon)) + "</title></g>";
@@ -295,10 +333,13 @@
       return '<li><svg viewBox="0 0 34 8" width="34" height="8"><path class="msw-ch msw-a-' + a.key + '" d="M2 4H32"/></svg>' + ASPNAME[a.key] + "</li>";
     }).join("") + "</ul>" : "";
 
-    return '<figure class="ms-viz" data-at="' + d.now + '"><svg class="msw" viewBox="-250 -250 500 500" role="img" aria-label="' + esc(label) + '">' + h + "</svg>" +
+    if (eso) h += '<circle class="msw-core" r="18"/>';
+    var axes = eso && d.natal.angles && L.rising && L.rising.exact;
+    return '<figure class="ms-viz' + (eso ? " ms-viz-eso" : "") + '" data-at="' + d.now + '"><svg class="msw' + (eso ? " msw-eso" : "") + '" viewBox="' + (eso ? "-282 -282 564 564" : "-250 -250 500 500") + '" role="img" aria-label="' + esc(label) + '">' + h + "</svg>" +
       '<figcaption class="hint">Outside the ring: the planets as they stand now. Inside: your own ' + (lights.length === 3 ? "Sun, Moon and Rising" : "lights") +
       (lights.some(function (o) { return !o.lt.exact; }) ? " (a dashed outline means only the sign is known, so it sits in the middle of the sign)" : "") +
       ". " + (rs >= 0 ? "The small numbers are your houses, counted sign by sign from your Rising. " : "") +
+      (axes ? "The red marks are the four angles of your chart: AC, your Rising; DC, opposite it; MC, the Midheaven; IC, below it. " : "") +
       (d.touches.length ? "Each line joins a planet to the light it touches; the thicker the line, the closer the touch." : "") + "</figcaption>" + key + "</figure>";
   }
 
@@ -363,7 +404,7 @@
     var p = d.person, L = d.natal.lights, now = d.now, h = "";
     h += '<p class="hint ms-born">' + esc(bornLine(p)) + " · " + esc(dayLong(now)) + ", " + esc(clock(now)) + ".</p>";
     var hasWheel = false;
-    try { h += wheel(d); hasWheel = true; } catch (e) { /* the picture is an extra: the words below stand without it */ }
+    try { h += wheel(d, eso ? "eso" : "plain"); hasWheel = true; } catch (e) { /* the picture is an extra: the words below stand without it */ }
     h += savesRow(hasWheel);
 
     /* the Sun and the Moon now */

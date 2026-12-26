@@ -1777,3 +1777,24 @@ body .ap-sel, body .astro-panel select, body .astro-panel input { max-width: 100
 .rc-tiger-l { transform: scaleX(-1); }
 :root[data-theme="light"] .rc-tiger { filter: drop-shadow(0 0 0.9rem rgba(173, 97, 0, 0.3)); }
 @media (max-width: 40rem) { .daily-page .rc-tigers { grid-row: 4; margin-top: 0; } .rc-tiger { width: 46%; } }
+
+/* R50: the esoteric lens draws the My sky wheel in the manner of a hand-painted chart: the signs large, in the colour of their element and standing
+   upright from the centre; a track of house numbers; a degree ring; the four angles in red; a little orange square where each touch line meets the ring.
+   The planets and the lights stand where they stand in the everyday wheel. */
+.msw-eso { --e-fire: #ff6b6b; --e-earth: #46d37a; --e-air: #f2e24a; --e-water: #7ab0ff; --e-edge: rgba(2, 6, 30, 0.85); --e-axis: #ff4d4d; --e-pip: #ffa31a; }
+:root[data-theme="light"] .msw-eso { --e-fire: #c4122f; --e-earth: #0c8a3f; --e-air: #b8a400; --e-water: #1d2fa8; --e-edge: rgba(255, 255, 255, 0.95); --e-axis: #c8102e; --e-pip: #e07b00; }
+.msw-eso .msw-sg.msw-fire { color: var(--e-fire); } .msw-eso .msw-sg.msw-earth { color: var(--e-earth); }
+.msw-eso .msw-sg.msw-air { color: var(--e-air); }   .msw-eso .msw-sg.msw-water { color: var(--e-water); }
+.msw-eso .msw-sg { fill: currentColor; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
+.msw-sgo { fill: var(--e-edge); stroke: var(--e-edge); stroke-width: 9; stroke-linejoin: round; }
+.msw-eso .msw-cusp { fill: none; stroke: var(--paper-dim); stroke-width: 1; opacity: 0.8; }
+.msw-eso .msw-cusp.msw-ax { stroke: var(--e-axis); stroke-width: 1.8; opacity: 1; }
+.msw-eso .msw-edge { stroke: var(--paper-dim); stroke-width: 1.3; }
+.msw-eso .msw-edge2 { stroke-width: 0.8; opacity: 0.7; }
+.msw-tick { fill: none; stroke: var(--paper-dim); stroke-width: 0.8; opacity: 0.8; }
+.msw-axis { fill: none; stroke: var(--e-axis); stroke-width: 2.8; stroke-linecap: round; }
+.msw-axl { font: 700 13px/1 var(--display, serif); fill: var(--e-axis); letter-spacing: 0.04em; }
+.msw-pip { fill: var(--e-pip); stroke: var(--ground-deep); stroke-width: 0.8; }
+.msw-core { fill: none; stroke: var(--paper-dim); stroke-width: 1; opacity: 0.7; }
+.msw-eso .msw-hn { font: 700 12.5px/1 var(--text, Literata, serif); font-variant-numeric: lining-nums; fill: var(--paper); opacity: 0.95; }
+
