@@ -1918,3 +1918,15 @@ body .ap-sel, body .astro-panel select, body .astro-panel input { max-width: 100
   .sc-app.is-flat .sc-ctl { grid-column: 2; grid-row: 2 / span 2; max-width: none; align-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { .sf-map { transition: none; } }
+
+/* R53: the oval map view of the Sun and Moon clock (the flat layout of the panel is shared, class is-flat; is-oval swaps the map) */
+.sc-oval { display: none; position: relative; width: 100%; aspect-ratio: 2 / 1; cursor: crosshair; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+.sc-app.is-oval .sc-oval { display: block; }
+.sc-app.is-flat.is-oval .sc-flat { display: none; }
+.so-back { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; background: #061424; box-shadow: 0 0.6rem 2rem rgba(2, 8, 20, 0.35); }
+.so-clip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; clip-path: ellipse(50% 50% at 50% 50%); }
+.so-map, .so-shade, .so-sprites, .so-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.so-svg { overflow: visible; }
+.so-map { transition: opacity 0.5s ease; }
+.sc-oval:not(.is-ready) .so-map { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .so-map { transition: none; } }

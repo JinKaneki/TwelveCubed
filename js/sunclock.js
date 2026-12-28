@@ -239,6 +239,44 @@
     ctx.putImageData(F.img, 0, 0);
   }
 
+  /* ================================================================= the oval map: the Hammer projection, the whole Earth in an ellipse (2000 x 1000 units), centred on a chosen meridian */
+  var OW = 2000, OH = 1000, SQ2 = Math.SQRT2, HK = OW / (4 * SQ2);
+  function ham(lat, dl) {                                      // latitude and degrees east of the middle meridian (-180 to 180) -> a point of the 2000 x 1000 box
+    var l = dl * RAD / 2, cp = Math.cos(lat * RAD), den = Math.sqrt(1 + cp * Math.cos(l));
+    return [OW / 2 + 2 * SQ2 * cp * Math.sin(l) / den * HK, OH / 2 - SQ2 * Math.sin(lat * RAD) / den * HK];
+  }
+  function hamInv(x, y) {                                      // a point of the box -> [latitude, degrees east of the middle meridian], or null outside the oval
+    var X = (x - OW / 2) / HK, Y = (OH / 2 - y) / HK;
+    if (X * X / 8 + Y * Y / 2 > 1) return null;
+    var z2 = Math.max(0.5, 1 - X * X / 16 - Y * Y / 4), z = Math.sqrt(z2);
+    return [Math.asin(Math.max(-1, Math.min(1, z * Y))) * DEG, 2 * Math.atan2(z * X, 2 * (2 * z2 - 1)) * DEG];
+  }
+  /* the same night on the oval: the same 720 x 360 grid as the flat map, laid over the oval; the angles of every cell are worked out once */
+  var shadeO = null;
+  function drawShadeOval(cv, lcDeg, sun, moon, illum, twi) {
+    var S = shadeInit(), ctx = cv.getContext("2d"), n = NBW * NBH, i, j, k;
+    if (!shadeO) {
+      shadeO = { img: ctx.createImageData(NBW, NBH), sp: new Float32Array(n), cp: new Float32Array(n), sl: new Float32Array(n), cl: new Float32Array(n), ins: new Uint8Array(n) };
+      for (j = 0; j < NBH; j++) for (i = 0; i < NBW; i++) {
+        var h = hamInv((i + 0.5) / NBW * OW, (j + 0.5) / NBH * OH); if (!h) continue;
+        k = j * NBW + i; shadeO.ins[k] = 1; shadeO.sp[k] = Math.sin(h[0] * RAD); shadeO.cp[k] = Math.cos(h[0] * RAD); shadeO.sl[k] = Math.sin(h[1] * RAD); shadeO.cl[k] = Math.cos(h[1] * RAD);
+      }
+    }
+    var F = shadeO, data = F.img.data, sd = Math.sin(sun.lat * RAD), cd = Math.cos(sun.lat * RAD), ds = (lcDeg - sun.lon) * RAD, cs = Math.cos(ds), ss = Math.sin(ds);
+    var md = Math.sin(moon.lat * RAD), mc = Math.cos(moon.lat * RAD), dm = (lcDeg - moon.lon) * RAD, cm = Math.cos(dm), sm = Math.sin(dm), lut = twi ? S.bands : S.soft, mk = 0.5 * illum;
+    for (k = 0; k < n; k++) {                                  // the longitude of a cell is lc + dl, so cos(lon - sunLon) = cos(dl + (lc - sunLon))
+      var o = k * 4;
+      if (!F.ins[k]) { data[o + 3] = 0; continue; }
+      var alt = F.sp[k] * sd + F.cp[k] * cd * (F.cl[k] * cs - F.sl[k] * ss);
+      if (alt >= 0) { data[o + 3] = 0; continue; }
+      var a = lut[(-alt * 1023) | 0], ma = F.sp[k] * md + F.cp[k] * mc * (F.cl[k] * cm - F.sl[k] * sm), ml = ma > 0 ? mk * Math.pow(ma, 0.7) : 0;
+      data[o] = 2 + 46 * ml; data[o + 1] = 7 + 66 * ml; data[o + 2] = 24 + 100 * ml; data[o + 3] = a * (1 - 0.8 * ml);
+    }
+    ctx.putImageData(F.img, 0, 0);
+  }
+  function ovalMeridian(dl, step) { var d = "", la, p; for (la = -90; la <= 90; la += step) { p = ham(la, dl); d += (la === -90 ? "M" : "L") + f2(p[0]) + " " + f2(p[1]); } return d; }
+  function ovalParallel(lat) { var d = "", dl, p; for (dl = -180; dl <= 180; dl += 3) { p = ham(lat, dl); d += (dl === -180 ? "M" : "L") + f2(p[0]) + " " + f2(p[1]); } return d; }
+
   /* ================================================================= mount */
   var instance = 0;
   function mount(host) {
@@ -257,7 +295,7 @@
     })();
     function flag(k, dflt) { var v = store("tc_sc_" + k); return v === null || v === undefined ? dflt : v === "1"; }
     var opt = { grid: flag("grid", true), twi: flag("twi", true), trk: flag("trk", false), zod: flag("zod", false), hou: flag("hou", true), pla: flag("pla", true), utc: flag("utc", false) };
-    var flatOn = store("tc_sc_view") === "flat";
+    var viewSaved = store("tc_sc_view"), flatOn = viewSaved === "flat", ovalOn = viewSaved === "oval";
     var clock = { base: Date.now(), perf: performance.now(), speed: 1, playing: true, subs: [], raf: 0, dirty: true };
     clock.now = function () { return clock.playing ? clock.base + (performance.now() - clock.perf) * clock.speed : clock.base; };
     function rebase() { clock.base = clock.now(); clock.perf = performance.now(); }
@@ -310,7 +348,7 @@
     };
     host.innerHTML =
       '<div class="sc-grid">' +
-      '<div class="sc-stagewrap"><div class="sc-viewrow"><div class="sc-view" role="group" aria-label="Map view"><button type="button" class="sc-vb" data-view="round" aria-pressed="' + (flatOn ? "false" : "true") + '">Round</button><button type="button" class="sc-vb" data-view="flat" aria-pressed="' + (flatOn ? "true" : "false") + '">Flat</button></div></div><div class="sc-stage" data-stage role="img" aria-label="Sun and Moon clock" title="Tap the map to move the pin">' +
+      '<div class="sc-stagewrap"><div class="sc-viewrow"><div class="sc-view" role="group" aria-label="Map view"><button type="button" class="sc-vb" data-view="round" aria-pressed="' + (flatOn || ovalOn ? "false" : "true") + '">Round</button><button type="button" class="sc-vb" data-view="flat" aria-pressed="' + (flatOn ? "true" : "false") + '">Flat</button><button type="button" class="sc-vb" data-view="oval" aria-pressed="' + (ovalOn ? "true" : "false") + '">Oval</button></div></div><div class="sc-stage" data-stage role="img" aria-label="Sun and Moon clock" title="Tap the map to move the pin">' +
       '<div class="sc-map" data-mapwrap><canvas data-map aria-hidden="true"></canvas><canvas data-shade width="' + NB + '" height="' + NB + '" aria-hidden="true"></canvas></div>' +
       '<svg class="sc-under" data-under viewBox="-500 -500 1000 1000" aria-hidden="true" focusable="false"></svg>' +
       '<div class="sc-moon" data-moon aria-hidden="true"><canvas width="' + MOON_PX + '" height="' + MOON_PX + '"></canvas></div>' +
@@ -322,6 +360,12 @@
       '<svg class="sf-svg" data-funder viewBox="0 0 2000 1140" aria-hidden="true" focusable="false"></svg>' +
       '<canvas class="sf-sprites" data-fspr aria-hidden="true"></canvas>' +
       '<svg class="sf-svg" data-fover viewBox="0 0 2000 1140" aria-hidden="true" focusable="false"></svg>' +
+      '</div>' +
+      '<div class="sc-oval" data-oval role="img" aria-label="Sun and Moon on an oval map" title="Tap the map to move the pin"><div class="so-back"></div><div class="so-clip">' +
+      '<canvas class="so-map" data-omap aria-hidden="true"></canvas><canvas class="so-shade" data-oshade width="' + NBW + '" height="' + NBH + '" aria-hidden="true"></canvas>' +
+      '<svg class="so-svg" data-ounder viewBox="0 0 2000 1000" aria-hidden="true" focusable="false"></svg>' +
+      '<canvas class="so-sprites" data-ospr aria-hidden="true"></canvas></div>' +
+      '<svg class="so-svg" data-oover viewBox="0 0 2000 1000" aria-hidden="true" focusable="false"></svg>' +
       '</div></div>' +
       '<div class="sc-side">' +
       '<div class="sc-time"><p class="sc-clock" data-clock aria-live="off">--:--</p><p class="sc-date" data-date></p><p class="sc-place" data-placename></p><p class="sc-zone" data-zone></p><p class="sc-status" data-status></p></div>' +
@@ -341,7 +385,7 @@
       '<div class="sc-block"><span class="sc-lab">Step</span><div class="sc-row sc-steps"><button type="button" class="sc-b sc-txt" data-step="-86400000">&minus;1 day</button><button type="button" class="sc-b sc-txt" data-step="-3600000">&minus;1 h</button><button type="button" class="sc-b sc-txt" data-step="3600000">+1 h</button><button type="button" class="sc-b sc-txt" data-step="86400000">+1 day</button></div></div>' +
       '<div class="sc-block"><label class="sc-lab" for="' + uid + '-when">Jump to a date and time (the dial&rsquo;s own clock)</label><div class="sc-row"><input id="' + uid + '-when" type="datetime-local" step="60" min="1800-01-01T00:00" max="2199-12-31T23:59" data-when><button type="button" class="sc-b sc-txt" data-go>Go</button></div>' +
       '<label class="sc-lab" for="' + uid + '-ev">Or jump to</label><select id="' + uid + '-ev" class="sc-sel" data-event><option value="">Choose a moment&hellip;</option><option value="full">The next Full Moon</option><option value="new">The next New Moon</option><option value="season">The next equinox or solstice</option><option value="rise">The next sunrise at the pin</option><option value="set">The next sunset at the pin</option></select></div>' +
-      '<p class="sc-hint">Or tap the map to drop the pin anywhere. The small dot is the pin and the thin ring (a line on the flat map) is its latitude.</p>' +
+      '<p class="sc-hint">Or tap the map to drop the pin anywhere. The small dot is the pin and the thin ring (a line on the flat and oval maps) is its latitude.</p>' +
       '<button type="button" class="sc-b sc-txt sc-save" data-save>' + IC.save + '<span data-save-lab>Save as a picture</span></button>' +
       '</div></details>' +
       '</div></div></div>' +
@@ -352,13 +396,15 @@
       '<p><b>Dawn and dusk</b> are civil twilight: the Sun six degrees below the horizon. <b>True noon</b> is when the Sun is highest at the pin. The times are for the pin and for the day on the dial, in the pin&rsquo;s own clock.</p>' +
       '<p><b>The zodiac ring</b>, switched on under Show, brings back the celestial clock&rsquo;s outer rings (the zodiac, the houses of the pin and the planets) round a smaller map. Everything is worked out in your browser; nothing is sent anywhere.</p>' +
       '<p><b>The flat map</b> (Flat, above the clock) shows the same Earth as an ordinary world map, centred on the middle meridian of the pin&rsquo;s time zone. The ruler along the top is the dial opened out: the gold marker stands at the clock time, and each number is where the Sun stands at that hour. As the day goes on the Sun walks west, to the left. The small clock in the corner has the three hands.</p>' +
+      '<p><b>The oval map</b> (Oval) is the same Earth on an egg-shaped world map, with the middle meridian of the pin&rsquo;s time zone down the centre. The hours stand on the equator, 12 in the middle, 24 at the left edge and 0 at the right; the curved lines are the hour meridians, and the dashed gold one is where the Sun stands at the clock time. A map this shape keeps the sizes of the lands true but bends their shapes towards the edges. The small clock sits in the corner.</p>' +
       '</div></details>';
 
     var stage = host.querySelector("[data-stage]"), mapWrap = host.querySelector("[data-mapwrap]"), cvMap = host.querySelector("[data-map]"), cvShade = host.querySelector("[data-shade]");
     var under = host.querySelector("[data-under]"), over = host.querySelector("[data-over]"), sunEl = host.querySelector("[data-sun]"), moonEl = host.querySelector("[data-moon]");
     var q = function (s) { return host.querySelector(s); };
     var flatEl = q("[data-flat]"), cvFMap = q("[data-fmap]"), cvFShade = q("[data-fshade]"), fUnder = q("[data-funder]"), cvFS = q("[data-fspr]"), fOver = q("[data-fover]");
-    host.classList.toggle("is-flat", flatOn);
+    var ovalEl = q("[data-oval]"), cvOMap = q("[data-omap]"), cvOShade = q("[data-oshade]"), oUnder = q("[data-ounder]"), cvOS = q("[data-ospr]"), oOver = q("[data-oover]");
+    host.classList.toggle("is-flat", flatOn || ovalOn); host.classList.toggle("is-oval", ovalOn);
     var cvMoon = moonEl.querySelector("canvas"), cvSunR = sunEl.querySelector(".sr"), cvSunD = sunEl.querySelector(".sd");
     paintSunRays(cvSunR); paintSunDisc(cvSunD); paintMoon(cvMoon, 90, 0);
 
@@ -506,7 +552,7 @@
       el("circle", { r: 17, fill: "rgba(8,24,40,0.55)", stroke: "#ffd23f", "stroke-width": "2.4" }, hubs); el("circle", { r: 5.5, fill: "#ffd23f" }, hubs); el("circle", { r: 2.2, fill: "#ff5a4a" }, hubs);
       return true;
     }
-    function small() { var w = (flatOn ? flatEl : stage).clientWidth; return w > 0 && w < 560; }
+    function small() { var w = (ovalOn ? ovalEl : flatOn ? flatEl : stage).clientWidth; return w > 0 && w < 560; }
 
     /* ----- the painted Earth: resampled from the equirectangular texture into the polar view ----- */
     var tex = null, texCv = null, texSpan = 180, mapPx = 0, mapTimer = 0;
@@ -520,14 +566,14 @@
           var c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
           var cx = c.getContext("2d", { willReadFrequently: true }), ok = true; cx.drawImage(img, 0, 0);
           try { tex = { w: c.width, h: c.height, d: cx.getImageData(0, 0, c.width, c.height).data }; texCv = c; texSpan = 360 * c.height / c.width; } catch (e) { ok = false; }
-          if (ok) { host.setAttribute("data-tex", tag || "main"); paintMap(true); paintFlatMap(true); stage.classList.add("is-ready"); flatEl.classList.add("is-ready"); } else next();
+          if (ok) { host.setAttribute("data-tex", tag || "main"); mapsReady(); } else next();
         };
         img.onerror = next;
         img.src = src;
       }
       var root = window.TC && window.TC.ROOT ? window.TC.ROOT : "";
       function small() {
-        attempt(TEX_SMALL, function () { host.setAttribute("data-tex", "none"); tex = null; texCv = null; paintMap(true); paintFlatMap(true); stage.classList.add("is-ready"); flatEl.classList.add("is-ready"); }, "small");
+        attempt(TEX_SMALL, function () { host.setAttribute("data-tex", "none"); tex = null; texCv = null; mapsReady(); }, "small");
       }
       attempt(root + TEX_SRC, function () {                    // the picture file could not be read: try the same picture as a data address, then the small copy
         if (window.TC_EARTH_DATA) { attempt(window.TC_EARTH_DATA, small, "data"); return; }
@@ -536,6 +582,7 @@
         s.onerror = small; document.head.appendChild(s);
       });
     }
+    function mapsReady() { paintMap(true); paintFlatMap(true); paintOvalMap(true); stage.classList.add("is-ready"); flatEl.classList.add("is-ready"); ovalEl.classList.add("is-ready"); }
     function paintMap(force) {
       var w = stage.clientWidth; if (!w) return;
       var dpr = Math.min(2.5, window.devicePixelRatio || 1), px = Math.max(320, Math.min(2000, Math.round(w * 0.956 * dpr)));
@@ -567,11 +614,12 @@
     function onResize() {
       clearTimeout(mapTimer);
       mapTimer = setTimeout(function () {
+        if (ovalOn) { ovalResize(); clock.kick(); return; }
         if (flatOn) { flatResize(); clock.kick(); return; }
         var rebuilt = buildLayers(); paintMap(false); clock.kick(); if (rebuilt) cur.lc = null;
       }, 120);
     }
-    if ("ResizeObserver" in window) { var ro = new ResizeObserver(onResize); ro.observe(stage); ro.observe(flatEl); } else window.addEventListener("resize", onResize);
+    if ("ResizeObserver" in window) { var ro = new ResizeObserver(onResize); ro.observe(stage); ro.observe(flatEl); ro.observe(ovalEl); } else window.addEventListener("resize", onResize);
 
     /* ----- the day's events at the pin: dawn, sunrise, true noon, sunset, dusk, daylight, moonrise and moonset ----- */
     var evCache = null;
@@ -700,26 +748,8 @@
       el("line", { x1: 0, y1: RT, x2: 0, y2: RT + MH, stroke: "rgba(255,210,63,0.5)", "stroke-width": "2.4", "stroke-dasharray": "14 10" }, fe.hourMk);
       el("path", { d: "M0 " + (RT + 12) + "L-17 " + (RT - 26) + "L17 " + (RT - 26) + "Z", fill: "#ffd23f", stroke: "#3a2a00", "stroke-width": "2", "stroke-linejoin": "round" }, fe.hourMk);
       /* the small clock, bottom left, with the three hands */
-      var R = sm ? 178 : 126, cx = 30 + R, cy = RT + MH - R - 30, gd = el("g", { transform: "translate(" + cx + " " + cy + ")" }, fOver);
-      var defs = el("defs", null, gd);
-      var ga = el("linearGradient", { id: uid + "-fgh", x1: 0, y1: 1, x2: 0, y2: 0 }, defs);
-      el("stop", { offset: "0", "stop-color": "#ffd23f", "stop-opacity": "0.62" }, ga); el("stop", { offset: "0.5", "stop-color": "#ffd23f", "stop-opacity": "0.26" }, ga); el("stop", { offset: "1", "stop-color": "#ffd23f", "stop-opacity": "0.05" }, ga);
-      var gb = el("linearGradient", { id: uid + "-fgm", x1: 0, y1: 1, x2: 0, y2: 0 }, defs);
-      el("stop", { offset: "0", "stop-color": "#7fe3ff", "stop-opacity": "0.62" }, gb); el("stop", { offset: "0.5", "stop-color": "#7fe3ff", "stop-opacity": "0.24" }, gb); el("stop", { offset: "1", "stop-color": "#7fe3ff", "stop-opacity": "0.04" }, gb);
-      el("circle", { r: R, fill: "rgba(5,18,34,0.78)", stroke: "#c9a55a", "stroke-width": "3.2" }, gd);
-      var dt = "";
-      for (h = 0; h < 24; h++) { var aa = h * 15 * RAD, l1 = h % 6 === 0 ? 0.2 : 0.11; dt += "M" + f2(Math.sin(aa) * R * 0.96) + " " + f2(-Math.cos(aa) * R * 0.96) + "L" + f2(Math.sin(aa) * R * (0.96 - l1)) + " " + f2(-Math.cos(aa) * R * (0.96 - l1)); }
-      el("path", { d: dt, fill: "none", stroke: "#efe4c6", "stroke-width": "2.4" }, gd);
-      [["24", 0, -1], ["6", 1, 0], ["12", 0, 1], ["18", -1, 0]].forEach(function (n) {
-        var t = el("text", { x: f2(n[1] * R * 0.58), y: f2(n[2] * R * 0.58), "text-anchor": "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": R * 0.2, "font-weight": 600, fill: "#efe4c6" }, gd); t.textContent = n[0];
-      });
-      function kite(Lh, w, kk, tail) { return "M0 " + f2(-Lh) + "L" + f2(w) + " " + f2(-kk * Lh) + "L0 " + f2(tail) + "L" + f2(-w) + " " + f2(-kk * Lh) + "Z"; }
-      var gh = el("g", { "class": "sc-hands" }, gd);
-      fe.hM = el("path", { d: kite(R * 0.84, R * 0.048, 0.2, R * 0.18), fill: "url(#" + uid + "-fgm)", stroke: "#7fe3ff", "stroke-width": "2.2", "stroke-linejoin": "round" }, gh);
-      fe.hH = el("path", { d: kite(R * 0.57, R * 0.075, 0.17, R * 0.17), fill: "url(#" + uid + "-fgh)", stroke: "#ffd23f", "stroke-width": "2.6", "stroke-linejoin": "round" }, gh);
-      fe.hS = el("g", null, gh);
-      el("line", { x1: 0, y1: R * 0.18, x2: 0, y2: -(R * 0.93), stroke: "#ff5a4a", "stroke-width": "2.4", "stroke-linecap": "round" }, fe.hS);
-      el("circle", { r: R * 0.075, fill: "rgba(8,24,40,0.55)", stroke: "#ffd23f", "stroke-width": "2.6" }, gh); el("circle", { r: R * 0.03, fill: "#ff5a4a" }, gh);
+      var R = sm ? 178 : 126, dl = miniDial(fOver, R, 30 + R, RT + MH - R - 30, "f");
+      fe.hM = dl.hM; fe.hH = dl.hH; fe.hS = dl.hS;
     }
 
     /* the Sun and the Moon drawn on the flat map: ctx with the map's top-left corner at (ox, oy), k pixels to a unit of the 2000-unit width; a body near an edge is drawn again on the other side */
@@ -775,6 +805,165 @@
       fe.hS.setAttribute("display", Math.abs(clock.speed) > 600 ? "none" : "");
     }
 
+    /* ----- the small 24-hour clock with the three hands, on the flat map and on the oval (idp keeps the gradient names apart) ----- */
+    function miniDial(parent, R, cx, cy, idp, solid) {
+      var gd = el("g", { transform: "translate(" + f2(cx) + " " + f2(cy) + ")" }, parent), defs = el("defs", null, gd), h, ids = uid + "-" + idp;
+      var ga = el("linearGradient", { id: ids + "gh", x1: 0, y1: 1, x2: 0, y2: 0 }, defs);
+      el("stop", { offset: "0", "stop-color": "#ffd23f", "stop-opacity": "0.62" }, ga); el("stop", { offset: "0.5", "stop-color": "#ffd23f", "stop-opacity": "0.26" }, ga); el("stop", { offset: "1", "stop-color": "#ffd23f", "stop-opacity": "0.05" }, ga);
+      var gb = el("linearGradient", { id: ids + "gm", x1: 0, y1: 1, x2: 0, y2: 0 }, defs);
+      el("stop", { offset: "0", "stop-color": "#7fe3ff", "stop-opacity": "0.62" }, gb); el("stop", { offset: "0.5", "stop-color": "#7fe3ff", "stop-opacity": "0.24" }, gb); el("stop", { offset: "1", "stop-color": "#7fe3ff", "stop-opacity": "0.04" }, gb);
+      el("circle", { r: R, fill: solid ? "#061424" : "rgba(5,18,34,0.78)", stroke: "#c9a55a", "stroke-width": "3.2" }, gd);
+      var dt = "";
+      for (h = 0; h < 24; h++) { var aa = h * 15 * RAD, l1 = h % 6 === 0 ? 0.2 : 0.11; dt += "M" + f2(Math.sin(aa) * R * 0.96) + " " + f2(-Math.cos(aa) * R * 0.96) + "L" + f2(Math.sin(aa) * R * (0.96 - l1)) + " " + f2(-Math.cos(aa) * R * (0.96 - l1)); }
+      el("path", { d: dt, fill: "none", stroke: "#efe4c6", "stroke-width": "2.4" }, gd);
+      [["24", 0, -1], ["6", 1, 0], ["12", 0, 1], ["18", -1, 0]].forEach(function (n) {
+        var t = el("text", { x: f2(n[1] * R * 0.58), y: f2(n[2] * R * 0.58), "text-anchor": "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": R * 0.2, "font-weight": 600, fill: "#efe4c6" }, gd); t.textContent = n[0];
+      });
+      function kite(Lh, w, kk, tail) { return "M0 " + f2(-Lh) + "L" + f2(w) + " " + f2(-kk * Lh) + "L0 " + f2(tail) + "L" + f2(-w) + " " + f2(-kk * Lh) + "Z"; }
+      var gh = el("g", { "class": "sc-hands" }, gd), r = {};
+      r.hM = el("path", { d: kite(R * 0.84, R * 0.048, 0.2, R * 0.18), fill: "url(#" + ids + "gm)", stroke: "#7fe3ff", "stroke-width": "2.2", "stroke-linejoin": "round" }, gh);
+      r.hH = el("path", { d: kite(R * 0.57, R * 0.075, 0.17, R * 0.17), fill: "url(#" + ids + "gh)", stroke: "#ffd23f", "stroke-width": "2.6", "stroke-linejoin": "round" }, gh);
+      r.hS = el("g", null, gh);
+      el("line", { x1: 0, y1: R * 0.18, x2: 0, y2: -(R * 0.93), stroke: "#ff5a4a", "stroke-width": "2.4", "stroke-linecap": "round" }, r.hS);
+      el("circle", { r: R * 0.075, fill: "rgba(8,24,40,0.55)", stroke: "#ffd23f", "stroke-width": "2.6" }, gh); el("circle", { r: R * 0.03, fill: "#ff5a4a" }, gh);
+      return r;
+    }
+
+    /* ----- the oval map: the same Earth, night, Sun, Moon and pin on an egg-shaped world map, centred on the middle meridian of the zone the dial reads ----- */
+    var oS = { key: "", sKey: "", sprKey: "", px: 0, mapLc: null }, oe = {};
+
+    function paintOvalMap(force) {                             // every pixel of the oval looked up in the picture of the Earth (the inverse of the projection), smoothly
+      var w = ovalEl.clientWidth; if (!w) return;
+      var dpr = Math.min(2.5, window.devicePixelRatio || 1), px = Math.max(480, Math.min(2400, Math.round(w * dpr))), lc = cur.olc === undefined ? 0 : cur.olc;
+      if (!force && px === oS.px && lc === oS.mapLc) return;
+      oS.px = px; oS.mapLc = lc;
+      var cw = px, ch = Math.round(px / 2), ctx, i, j, k = 0;
+      cvOMap.width = cw; cvOMap.height = ch; ctx = cvOMap.getContext("2d");
+      if (!tex) {                                              // no picture: a plain sea
+        var g = ctx.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, "#1a5a86"); g.addColorStop(1, "#0b3158");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cw / 2, ch / 2, cw / 2, ch / 2, 0, 0, 6.2832); ctx.fill(); return;
+      }
+      var out = ctx.createImageData(cw, ch), od = out.data, td = tex.d, tw = tex.w, th = tex.h;
+      for (j = 0; j < ch; j++) {
+        var Y = (1 - (j + 0.5) / ch * 2) * SQ2, YY = Y * Y;
+        for (i = 0; i < cw; i++, k += 4) {
+          var X = ((i + 0.5) / cw * 2 - 1) * 2 * SQ2, rr = X * X / 8 + YY / 2;
+          if (rr > 1.004) { od[k + 3] = 0; continue; }
+          var z2 = 1 - X * X / 16 - YY / 4; if (z2 < 0.5) z2 = 0.5;
+          var z = Math.sqrt(z2), lat = Math.asin(Math.max(-1, Math.min(1, z * Y))) * DEG, lon = 2 * Math.atan2(z * X, 2 * (2 * z2 - 1)) * DEG + lc;
+          var fy = (90 - lat) / 180 * th - 0.5, fx = (lon + 180) / 360 * tw - 0.5;
+          var y0 = Math.floor(fy), x0 = Math.floor(fx), ty = fy - y0, tx = fx - x0, y1 = y0 + 1;
+          if (y0 < 0) y0 = 0; if (y1 > th - 1) y1 = th - 1; if (y0 > th - 1) y0 = th - 1;
+          var xa = ((x0 % tw) + tw) % tw, xb = (xa + 1) % tw, o00 = (y0 * tw + xa) * 4, o10 = (y0 * tw + xb) * 4, o01 = (y1 * tw + xa) * 4, o11 = (y1 * tw + xb) * 4;
+          var w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+          od[k] = td[o00] * w00 + td[o10] * w10 + td[o01] * w01 + td[o11] * w11;
+          od[k + 1] = td[o00 + 1] * w00 + td[o10 + 1] * w10 + td[o01 + 1] * w01 + td[o11 + 1] * w11;
+          od[k + 2] = td[o00 + 2] * w00 + td[o10 + 2] * w10 + td[o01 + 2] * w01 + td[o11 + 2] * w11;
+          od[k + 3] = rr > 0.97 ? Math.max(0, Math.min(1, (1 - Math.sqrt(rr)) * ch / 2 + 0.5)) * 255 : 255;
+        }
+      }
+      ctx.putImageData(out, 0, 0);
+    }
+    function ovalResize() {
+      var w = ovalEl.clientWidth; if (!w) return;
+      var dpr = Math.min(2.5, window.devicePixelRatio || 1), pw = Math.max(480, Math.min(2400, Math.round(w * dpr)));
+      if (cvOS.width !== pw) { cvOS.width = pw; cvOS.height = Math.round(pw / 2); }
+      paintOvalMap(false); oS.key = ""; oS.sprKey = "";
+    }
+
+    function buildOval(lc) {
+      var sm = small(), h, k, d, go, la;
+      oUnder.innerHTML = ""; oOver.innerHTML = "";
+      /* under: the graticule (a meridian every 15 degrees: the hours), the paths of the Sun and the Moon, the pin's parallel, then the hour numbers on the equator */
+      var gg = el("g", null, oUnder);
+      if (opt.grid) {
+        d = "";
+        for (k = -11; k <= 11; k++) d += ovalMeridian(k * 15, 3);
+        for (la = -75; la <= 75; la += 15) { if (la !== 0) d += ovalParallel(la); }
+        el("path", { d: d, fill: "none", stroke: "rgba(255,255,255,0.17)", "stroke-width": "1.6" }, gg);
+        el("path", { d: ovalParallel(0), fill: "none", stroke: "rgba(255,226,150,0.62)", "stroke-width": "2.6" }, gg);
+        [23.44, -23.44, 66.56, -66.56].forEach(function (l2) { el("path", { d: ovalParallel(l2), fill: "none", stroke: "rgba(255,226,150,0.4)", "stroke-width": "1.8", "stroke-dasharray": "10 10" }, gg); });
+      }
+      oe.sunPath = el("path", { fill: "none", stroke: "rgba(255,214,96,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
+      oe.moonPath = el("path", { fill: "none", stroke: "rgba(214,228,255,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
+      oe.par = el("path", { fill: "none", stroke: "rgba(255,200,64,0.8)", "stroke-width": "2.2" }, gg);
+      var pw = sm ? 84 : 46, ph = sm ? 62 : 34, fs = sm ? 44 : 25, gp = el("g", null, oUnder);
+      go = el("g", null, oOver);
+      el("ellipse", { cx: OW / 2, cy: OH / 2, rx: OW / 2 - 1.5, ry: OH / 2 - 1.5, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "3" }, go);
+      for (h = 0; h <= 24; h++) {                              // hour 12 in the middle, 24 on the left edge, 0 on the right: the Sun walks west, to the left; the two edge ones hang on the frame
+        if (sm && h % 3 !== 0) continue;
+        var ex = ham(0, (12 - h) * 15)[0], g1 = el("g", { transform: "translate(" + f2(ex) + " " + OH / 2 + ")" }, h === 0 || h === 24 ? go : gp);
+        el("rect", { x: -pw / 2, y: -ph / 2, width: pw, height: ph, rx: ph / 2, fill: "rgba(10,36,56,0.9)", stroke: "rgba(201,165,90,0.85)", "stroke-width": "1.8" }, g1);
+        var tx = el("text", { x: 0, y: 1, "text-anchor": "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": fs, "font-weight": 600, fill: "#efe4c6", "font-variant-numeric": "tabular-nums" }, g1); tx.textContent = h;
+      }
+      if (!sm) for (k = -5; k <= 5; k++) {                     // the longitudes, under the hour numbers, every 30 degrees
+        var lp = ham(0, k * 30), lt = el("text", { x: f2(lp[0]), y: OH / 2 + 40, "text-anchor": "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": 21, "font-weight": 500, fill: "#e6dcc0", "paint-order": "stroke", stroke: "rgba(4,16,30,0.9)", "stroke-width": 5, "stroke-linejoin": "round" }, gp);
+        lt.textContent = lonLabel(lc + k * 30);
+      }
+      /* over: the frame (above), the pin, the hour marker and the small clock in the corner */
+      oe.pin = el("g", null, oOver);
+      el("circle", { r: 15, fill: "rgba(255,200,64,0.22)", stroke: "#ffc840", "stroke-width": "3" }, oe.pin); el("circle", { r: 5.5, fill: "#ffc840" }, oe.pin);
+      oe.pinTxt = el("text", { x: 22, y: -16, fill: "#fff", "font-size": sm ? 44 : 32, "font-weight": 600, "font-family": SANS, "paint-order": "stroke", stroke: "rgba(4,12,24,0.9)", "stroke-width": "7", "stroke-linejoin": "round" }, oe.pin);
+      oe.hourMk = el("g", null, oOver);                        // the gold meridian: where the Sun stands at the clock time of the zone (the gold hand of the round clock, opened out)
+      oe.hourLine = el("path", { fill: "none", stroke: "rgba(255,210,63,0.55)", "stroke-width": "2.6", "stroke-dasharray": "14 10" }, oe.hourMk);
+      oe.hourTri = el("path", { d: "M0 0L-17 -38L17 -38Z", fill: "#ffd23f", stroke: "#3a2a00", "stroke-width": "2", "stroke-linejoin": "round" }, oe.hourMk);
+      var R = sm ? 140 : 100, m = 10, dl = miniDial(oOver, R, m + R, OH - m - R, "o", true);
+      oe.hM = dl.hM; oe.hH = dl.hH; oe.hS = dl.hS;
+    }
+
+    /* the Sun and the Moon drawn on the oval: ctx with the oval's top-left corner at (ox, oy), k pixels to a unit of the 2000-unit width; a body near the left or right edge is drawn again on the other side */
+    function ovalSprites(ctx, k, ox, oy, sk, lc, illum) {
+      var s = small() ? 2.3 : 1.55;
+      function at(lat, lon, fn, half) {
+        var dl = wrap180(lon - lc), p = ham(lat, dl), w = half * 2 * s * k, shifts = [0];
+        if (Math.abs(dl) > 135) shifts.push((dl > 0 ? -1 : 1) * OW * Math.cos(lat * RAD));
+        shifts.forEach(function (dx) { fn(ox + (p[0] + dx) * k, oy + p[1] * k, w); });
+      }
+      ctx.save(); ctx.beginPath(); ctx.ellipse(ox + OW * k / 2, oy + OH * k / 2, OW * k / 2, OH * k / 2, 0, 0, 6.2832); ctx.clip();
+      at(sk.moon.lat, sk.moon.lon, function (X, Y, w) {
+        var rg = ctx.createRadialGradient(X, Y, 0, X, Y, 0.4667 * w), lit = illum;
+        rg.addColorStop(0, "rgba(206,224,255," + (0.55 * lit).toFixed(3) + ")"); rg.addColorStop(0.576, "rgba(170,200,255," + (0.2 * lit).toFixed(3) + ")"); rg.addColorStop(1, "rgba(170,200,255,0)");
+        ctx.fillStyle = rg; ctx.fillRect(X - w / 2, Y - w / 2, w, w);
+        ctx.drawImage(cvMoon, X - w / 2, Y - w / 2, w, w);
+      }, MOON_HALF);
+      ctx.globalCompositeOperation = "lighter";
+      at(sk.sun.lat, sk.sun.lon, function (X, Y, w) { ctx.drawImage(cvSunR, X - w / 2, Y - w / 2, w, w); }, SUN_RAYS);
+      ctx.globalCompositeOperation = "source-over";
+      at(sk.sun.lat, sk.sun.lon, function (X, Y, w) { ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); }, SUN_HALF);
+      ctx.restore();
+    }
+
+    function ovalDraw(ms, sk, z, lc, psi, illum, tl, mins, secs, force) {
+      var key = [opt.grid, small(), lc].join(",");
+      if (key !== oS.key || !oe.pin) { buildOval(lc); oS.key = key; force = true; cur.otrackKey = ""; cur.oparKey = ""; }
+      cur.olc = lc;
+      if (oS.mapLc !== lc) paintOvalMap(true);
+      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi + "," + lc;
+      if (skey !== oS.sKey || force) { oS.sKey = skey; drawShadeOval(cvOShade, lc, sk.sun, sk.moon, illum, opt.twi); }
+      var pm = ham(sk.moon.lat, wrap180(sk.moon.lon - lc)), ps = ham(sk.sun.lat, wrap180(sk.sun.lon - lc)), dx = ps[0] - pm[0], dy = ps[1] - pm[1];
+      if (Math.abs(dx) > OW / 2) dx += (dx > 0 ? -1 : 1) * OW * Math.cos(sk.sun.lat * RAD);      // the Sun and the Moon on opposite edges: the Sun's copy on the near side
+      var chi = Math.atan2(dy, dx), iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD)))), mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5);
+      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi); }
+      var sprKey = skey + "|" + mk + "|" + cvOS.width + "|" + small();
+      if (sprKey !== oS.sprKey || force) { oS.sprKey = sprKey; var c2 = cvOS.getContext("2d"); c2.clearRect(0, 0, cvOS.width, cvOS.height); ovalSprites(c2, cvOS.width / OW, 0, 0, sk, lc, illum); }
+      var pp = ham(place.lat, wrap180(place.lon - lc)), half = OW / 2 * Math.sqrt(Math.max(0, 1 - Math.pow((pp[1] - OH / 2) / (OH / 2), 2))), right = pp[0] + (small() ? 520 : 380) > OW / 2 + half;
+      oe.pin.setAttribute("transform", "translate(" + f2(pp[0]) + " " + f2(pp[1]) + ")");
+      oe.pinTxt.setAttribute("text-anchor", right ? "end" : "start"); oe.pinTxt.setAttribute("x", right ? -22 : 22); oe.pinTxt.textContent = place.name;
+      var pkey = place.lat.toFixed(2) + "," + opt.grid;
+      if (pkey !== cur.oparKey) { cur.oparKey = pkey; oe.par.setAttribute("d", ovalParallel(place.lat)); oe.par.setAttribute("display", opt.grid ? "" : "none"); }
+      var tkey = sk.sun.lat.toFixed(1) + "," + sk.moon.lat.toFixed(1) + "," + opt.trk + "," + key;
+      if (tkey !== cur.otrackKey) {
+        cur.otrackKey = tkey;
+        [[oe.sunPath, sk.sun.lat], [oe.moonPath, sk.moon.lat]].forEach(function (p) { p[0].setAttribute("display", opt.trk ? "" : "none"); if (opt.trk) p[0].setAttribute("d", ovalParallel(p[1])); });
+      }
+      var dlh = (12 - tl) * 15, hp = ham(0, dlh);
+      oe.hourLine.setAttribute("d", ovalMeridian(dlh, 4)); oe.hourTri.setAttribute("transform", "translate(" + f2(hp[0]) + " " + (OH / 2 - (small() ? 46 : 30)) + ")");
+      oe.hH.setAttribute("transform", "rotate(" + f2(tl * 15) + ")");
+      oe.hM.setAttribute("transform", "rotate(" + f2(mins * 6) + ")");
+      oe.hS.setAttribute("transform", "rotate(" + f2(secs * 6) + ")");
+      oe.hS.setAttribute("display", Math.abs(clock.speed) > 600 ? "none" : "");
+    }
+
     /* ----- per-instant drawing ----- */
     var cur = { lc: null, sunKey: "", moonKey: "", sp: "", phase: "", text: 0, aria: -1, pl: null, planetsAt: 0, retro: {}, evKey: "", read: {}, trackKey: "" };
     var readNodes = { clock: q("[data-clock]"), date: q("[data-date]"), placename: q("[data-placename]"), zone: q("[data-zone]"), status: q("[data-status]"), ev: q("[data-ev]"), bar: q("[data-bar]"), barNow: q("[data-bar-now]"), nowRead: q("[data-now-read]"), play: q("[data-play]"), speed: q("[data-speed]"), when: q("[data-when]"), saveLab: q("[data-save-lab]") };
@@ -797,13 +986,14 @@
     }
 
     function render(ms, force) {
-      var flat = flatOn;
-      if (!flat && buildLayers()) { force = true; cur.lc = null; cur.sunKey = ""; cur.moonKey = ""; cur.trackKey = ""; }
-      var sk = sky(ms), z = zoneAt(ms), lc = z.off * 15, RM = flat ? 0 : L.RM, i;
+      var flat = flatOn, oval = ovalOn;
+      if (!flat && !oval && buildLayers()) { force = true; cur.lc = null; cur.sunKey = ""; cur.moonKey = ""; cur.trackKey = ""; }
+      var sk = sky(ms), z = zoneAt(ms), lc = z.off * 15, RM = flat || oval ? 0 : L.RM, i;
       var psi = norm(sk.moonLon - sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
       var tl = (((ms / 3600000 + z.off) % 24) + 24) % 24, mins = (tl % 1) * 60, secs = (mins % 1) * 60;
       if (reduce) secs = Math.floor(secs);
       if (flat) flatDraw(ms, sk, z, lc, psi, illum, tl, mins, secs, force);
+      else if (oval) ovalDraw(ms, sk, z, lc, psi, illum, tl, mins, secs, force);
       else {
       if (cur.lc !== lc) { cur.lc = lc; mapWrap.style.transform = "translate(-50%,-50%) rotate(" + f2(lc) + "deg)"; gGeo.setAttribute("transform", "rotate(" + f2(lc) + ")"); }
 
@@ -922,7 +1112,7 @@
       if (minute !== cur.aria) {
         cur.aria = minute;
         var lab = "Sun and Moon clock. " + DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + ", " + lh + ":" + two(lm) + " in " + place.name + ". The Sun is over " + latText(sk.sun.lat) + " " + lonText(sk.sun.lon) + ", the Moon over " + latText(sk.moon.lat) + " " + lonText(sk.moon.lon) + ".";
-        stage.setAttribute("aria-label", lab); flatEl.setAttribute("aria-label", lab);
+        stage.setAttribute("aria-label", lab); flatEl.setAttribute("aria-label", lab); ovalEl.setAttribute("aria-label", lab);
       }
       last.ms = ms; last.sk = sk;
     }
@@ -1005,15 +1195,22 @@
       var lat = 90 - (y - FRT) / FMH * 180, lon = wrap180((cur.flc || 0) - 180 + x / FW * 360);
       setPlace({ name: latText(lat) + " " + lonText(lon), lat: Math.max(-89.5, Math.min(89.5, lat)), lon: lon, tz: nearestZone(lat, lon) });
     });
+    ovalEl.addEventListener("click", function (ev) {
+      var r = ovalEl.getBoundingClientRect(), k = OW / r.width, h = hamInv((ev.clientX - r.left) * k, (ev.clientY - r.top) * k);
+      if (!h) return;
+      var lat = h[0], lon = wrap180((cur.olc || 0) + h[1]);
+      setPlace({ name: latText(lat) + " " + lonText(lon), lat: Math.max(-89.5, Math.min(89.5, lat)), lon: lon, tz: nearestZone(lat, lon) });
+    });
+    function viewNow() { return ovalOn ? "oval" : flatOn ? "flat" : "round"; }
     function setView(v) {
-      flatOn = v === "flat"; store("tc_sc_view", flatOn ? "flat" : "round");
-      host.classList.toggle("is-flat", flatOn);
-      host.querySelectorAll("[data-view]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-view") === (flatOn ? "flat" : "round") ? "true" : "false"); });
-      cur.moonKey = ""; cur.sunKey = ""; cur.lc = null; fS.key = ""; fS.sKey = ""; fS.sprKey = ""; staticKey = "";
-      if (flatOn) flatResize(); else { buildLayers(); paintMap(false); }
+      flatOn = v === "flat"; ovalOn = v === "oval"; store("tc_sc_view", viewNow());
+      host.classList.toggle("is-flat", flatOn || ovalOn); host.classList.toggle("is-oval", ovalOn);
+      host.querySelectorAll("[data-view]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-view") === viewNow() ? "true" : "false"); });
+      cur.moonKey = ""; cur.sunKey = ""; cur.lc = null; fS.key = ""; fS.sKey = ""; fS.sprKey = ""; oS.key = ""; oS.sKey = ""; oS.sprKey = ""; staticKey = "";
+      if (ovalOn) ovalResize(); else if (flatOn) flatResize(); else { buildLayers(); paintMap(false); }
       clock.kick();
     }
-    host.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { var v = b.getAttribute("data-view"); if ((v === "flat") !== flatOn) setView(v); }); });
+    host.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { var v = b.getAttribute("data-view"); if (v !== viewNow()) setView(v); }); });
 
     /* the ticks */
     function applyOpts() {
@@ -1042,8 +1239,8 @@
     /* ----- Save as a picture: the date and time, the clock as it stands, and the pin ----- */
     var saveBusy = false;
     function setSave(t) { readNodes.saveLab.textContent = t; }
-    function svgImage(svgEl, w, h) {
-      var clone = svgEl.cloneNode(true);
+    function svgImage(svgEl, w, h, vb) {
+      var clone = svgEl.cloneNode(true); if (vb) clone.setAttribute("viewBox", vb);
       clone.setAttribute("xmlns", NS); clone.setAttribute("width", w); clone.setAttribute("height", h || w); clone.removeAttribute("class"); clone.removeAttribute("aria-hidden"); clone.removeAttribute("focusable");
       clone.setAttribute("style", "overflow:visible");
       return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone)); });
@@ -1051,7 +1248,7 @@
     function savePng() {
       if (saveBusy) return;
       saveBusy = true; setSave("Preparing…");
-      var ms = last.ms >= 0 ? last.ms : clock.now(), z = zoneAt(ms), S = 1500, PX = 70, Wd = S + 2 * PX, TOP = 110, BH = flatOn ? Math.round(S * FH / FW) : S, Ht = TOP + 150 + BH + 110;
+      var ms = last.ms >= 0 ? last.ms : clock.now(), z = zoneAt(ms), S = 1500, PX = 70, Wd = S + 2 * PX, TOP = 110, BH = ovalOn ? Math.round(S * OH / OW) : flatOn ? Math.round(S * FH / FW) : S, Ht = TOP + 150 + BH + 110;
       var loc = new Date(ms + z.off * 3600000), tl = (((ms / 3600000 + z.off) % 24) + 24) % 24;
       var cv = document.createElement("canvas"); cv.width = Wd; cv.height = Ht;
       var ctx = cv.getContext("2d"), cx = PX + S / 2, cy = TOP + 150 + S / 2, k = S / 1000;
@@ -1061,7 +1258,7 @@
       ctx.fillStyle = "#efe4c6"; ctx.font = "600 60px " + SERIF; ctx.fillText(DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + " " + loc.getUTCFullYear(), Wd / 2, TOP);
       ctx.fillStyle = "#ffa31a"; ctx.font = "400 40px " + SANS; ctx.fillText(Math.floor(tl) + ":" + two(Math.floor((tl % 1) * 60)) + "   " + z.label, Wd / 2, TOP + 62);
       var body;
-      if (!flatOn) {
+      if (!flatOn && !ovalOn) {
         var plate = ctx.createRadialGradient(cx, cy, 0, cx, cy, S / 2); plate.addColorStop(0, "#0d2a4a"); plate.addColorStop(1, "#061424");
         ctx.fillStyle = plate; ctx.beginPath(); ctx.arc(cx, cy, S / 2, 0, 6.2832); ctx.fill();
         var mpx = L.RM * 2 * k;
@@ -1078,7 +1275,7 @@
           ctx.save(); ctx.globalCompositeOperation = "lighter"; sprite(sunEl, cvSunR, SUN_RAYS * 2); ctx.restore(); sprite(sunEl, cvSunD, SUN_HALF * 2);
           ctx.drawImage(im[1], PX, TOP + 150, S, S);
         });
-      } else {
+      } else if (flatOn) {
         var y0 = TOP + 150, kf = S / FW, my = y0 + FRT * kf, psi = norm(last.sk.moonLon - last.sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
         ctx.fillStyle = "#061424"; ctx.fillRect(PX, y0, S, BH);
         ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
@@ -1087,6 +1284,19 @@
           ctx.drawImage(im[0], PX, y0, S, BH);
           flatSprites(ctx, kf, PX, my, last.sk, cur.flc || 0, illum);
           ctx.drawImage(im[1], PX, y0, S, BH);
+        });
+      } else {
+        var y1 = TOP + 150, ko = S / OW, psi2 = norm(last.sk.moonLon - last.sk.sunLon), illum2 = (1 - Math.cos(psi2 * RAD)) / 2;
+        ctx.save(); ctx.beginPath(); ctx.ellipse(PX + S / 2, y1 + BH / 2, S / 2, BH / 2, 0, 0, 6.2832); ctx.clip();
+        ctx.fillStyle = "#061424"; ctx.fillRect(PX, y1, S, BH);
+        ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(cvOMap, PX, y1, S, BH); ctx.drawImage(cvOShade, PX, y1, S, BH);
+        var pad = 40 * ko;                                        // the two hour numbers on the frame stand half outside the oval: give the top layer a little room
+        body = Promise.all([svgImage(oUnder, S, BH), svgImage(oOver, S + 2 * pad, BH, "-40 0 " + (OW + 80) + " " + OH)]).then(function (im) {
+          ctx.drawImage(im[0], PX, y1, S, BH);
+          ovalSprites(ctx, ko, PX, y1, last.sk, cur.olc || 0, illum2);
+          ctx.restore();
+          ctx.drawImage(im[1], PX - pad, y1, S + 2 * pad, BH);
         });
       }
       body.then(function () {
@@ -1102,10 +1312,10 @@
     q("[data-save]").addEventListener("click", savePng);
 
     /* ----- the loop: only while the clock is on screen, and not faster than the picture changes ----- */
-    var visible = true, lastDraw = 0, vS = true, vF = true;
+    var visible = true, lastDraw = 0, vS = true, vF = true, vO = true;
     if ("IntersectionObserver" in window) {
-      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.target === stage) vS = e.isIntersecting; else vF = e.isIntersecting; }); visible = vS || vF; if (visible) clock.kick(); }, { rootMargin: "200px" });
-      io.observe(stage); io.observe(flatEl);
+      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.target === stage) vS = e.isIntersecting; else if (e.target === ovalEl) vO = e.isIntersecting; else vF = e.isIntersecting; }); visible = vS || vF || vO; if (visible) clock.kick(); }, { rootMargin: "200px" });
+      io.observe(stage); io.observe(flatEl); io.observe(ovalEl);
     }
     clock.subs.push(function (ms, force) {
       if (!visible && !force) return;
@@ -1116,7 +1326,7 @@
       render(ms, !!force);
     });
 
-    var boot = function () { buildLayers(); paintMap(true); if (flatOn) flatResize(); clock.kick(); };
+    var boot = function () { buildLayers(); paintMap(true); if (ovalOn) ovalResize(); else if (flatOn) flatResize(); clock.kick(); };
     (opt.zod && !W ? ensureWheel() : Promise.resolve()).then(function () { boot(); loadTexture(); });
     host.TCSunclock = { clock: clock, state: function () { return { place: place, opt: opt, layout: L, last: last }; }, setPlace: setPlace };
   }
