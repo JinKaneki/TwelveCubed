@@ -1,0 +1,1125 @@
+/* The Sun and Moon clock: the Earth seen from above the North Pole, with a 24-hour dial round it.
+
+   window.TCSunclock.mount(element)        (needs window.Astronomy, TCAstro, TCEphem and TC_TZPLACE; js/chartwheel.js is loaded here when the zodiac ring is switched on)
+
+   What is drawn (one 1000-unit square, centre 0,0, outer radius 500):
+     the Earth     azimuthal equidistant map round the North Pole down to 60 degrees south, painted from img/earth-blue-marble-full.webp (the whole globe; the round view
+                   uses its top 150 degrees, the flat view all of it). The map is turned so that the middle meridian of the pin's time zone points straight down and east lies to
+                   the right; the dial then reads the clock time of that zone, 12 at the bottom, 24 at the top, the hours running clockwise.
+     the night     shaded from the true height of the Sun above every point (soft twilight bands if wished), lightened a little where the Moon is up.
+     the Sun, the Moon   over the points of the Earth where they are at the zenith; the Moon is lit as she really is, her bright side turned to the Sun.
+     the hands     hour (gold, as on the Sunclock picture), minute (ice blue) and a straight red second hand.
+     the flat view (Flat, above the clock) shows the same Earth, night, Sun, Moon and pin on an ordinary world map centred on the zone's middle meridian, the dial opened
+                   out into a ruler along the top and the three hands on a small clock in the corner.
+     the rings     (optional) the zodiac, the houses of the pin and the planets, round a smaller map, as on the celestial clock of the RoTao page.
+   Dawn, sunrise, true noon, sunset, dusk, daylight and the Moon's rise and set are worked out for the pin (astronomy-engine). Nothing is sent anywhere. */
+(function () {
+  "use strict";
+
+  var RAD = Math.PI / 180, DEG = 180 / Math.PI, NS = "http://www.w3.org/2000/svg";
+  var COLAT = 150;                                   // degrees from the pole to the rim of the map: down to 60 degrees south
+  var A = window.Astronomy, E = window.TCEphem, Astro = window.TCAstro, TZP = window.TC_TZPLACE || {}, GL = window.TC_GLYPHS || {};
+  var reduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+  var TINT = ["rgba(255,77,98,0.16)", "rgba(217,177,74,0.15)", "rgba(76,203,208,0.14)", "rgba(100,117,255,0.18)"];
+  var ELCOL = ["#ff6a7c", "#e0bb55", "#58d2d6", "#8a97ff"];
+  var BODIES = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto", "chiron", "node"];
+  var NAMES = { sun: "Sun", moon: "Moon", mercury: "Mercury", venus: "Venus", mars: "Mars", jupiter: "Jupiter", saturn: "Saturn", uranus: "Uranus", neptune: "Neptune", pluto: "Pluto", chiron: "Chiron", node: "True Node" };
+  var SPEEDS = [[1, "Real time"], [60, "1 hour per minute"], [600, "10 hours per minute"], [3600, "1 hour per second"], [21600, "6 hours per second"], [86400, "1 day per second"]];
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  var GREENWICH = { name: "Greenwich, GB", lat: 51.48, lon: 0, tz: "Europe/London" };
+  var SERIF = "Literata, Georgia, 'Times New Roman', serif", SANS = "Arial, Helvetica, 'Liberation Sans', sans-serif";
+
+  function norm(d) { d = d % 360; return d < 0 ? d + 360 : d; }
+  function wrap180(d) { return norm(d + 180) - 180; }
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function f2(n) { return (Math.round(n * 100) / 100).toString(); }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private window */ } return null; }
+  function pol(r, a) { return [r * Math.sin(a * RAD), r * Math.cos(a * RAD)]; }          // a: degrees from straight DOWN, east (to the right) positive
+  function P(r, a) { var p = pol(r, a); return f2(p[0]) + " " + f2(p[1]); }
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function smooth(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  function latText(v) { return Math.abs(v).toFixed(1) + "°" + (v >= 0 ? "N" : "S"); }
+  function lonText(v) { v = wrap180(v); return Math.abs(v).toFixed(1) + "°" + (v >= 0 ? "E" : "W"); }
+  function signText(lon) { var s = E.split(lon); return s.deg + "°" + two(s.min) + "′ " + s.sign; }
+  function gmt(sec) { var s = sec < 0 ? "-" : "+", a = Math.abs(Math.round(sec / 60)); return "GMT" + s + two(Math.floor(a / 60)) + ":" + two(a % 60); }
+  function hm(ms, offH) { var d = new Date(ms + offH * 3600000); return d.getUTCHours() + ":" + two(d.getUTCMinutes()); }
+  function dur(ms) { var m = Math.round(ms / 60000); return Math.floor(m / 60) + ":" + two(m % 60); }
+
+  /* ================================================================= small noise, for the painted Sun and Moon */
+  function hash2(ix, iy, s) { var h = (ix * 374761393 + iy * 668265263 + s * 1274126177) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+  function vn2(x, y, s) {
+    var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), d = hash2(ix + 1, iy + 1, s);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+  function fbm2(x, y, s, o) { var t = 0, a = 0.5, f = 1, i; for (i = 0; i < o; i++) { t += a * vn2(x * f, y * f, s + i * 17); f *= 2.03; a *= 0.5; } return t; }
+  function rnd(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+  /* ================================================================= the Sun: a smooth ball, a bloom, and a soft corona of streamers */
+  var SUN_DISC = 40, SUN_HALF = 96, SUN_RAYS = 170;           // units on the 1000-unit stage: disc radius, half-size of the disc sprite, half-size of the rays sprite
+  function paintSunRays(cv) {
+    var n = cv.width, c = n / 2, ctx = cv.getContext("2d"), R = c, r0 = SUN_DISC / SUN_RAYS, rr = rnd(77), k;
+    ctx.clearRect(0, 0, n, n);
+    var g = ctx.createRadialGradient(c, c, 0, c, c, R);                // a wide, bright bloom: white-hot near the disc, gold, then amber
+    g.addColorStop(0, "rgba(255,238,170,1)"); g.addColorStop(r0, "rgba(255,206,90,0.95)"); g.addColorStop(r0 * 1.25, "rgba(255,168,40,0.6)"); g.addColorStop(r0 * 1.7, "rgba(255,130,10,0.34)");
+    g.addColorStop(0.55, "rgba(255,126,18,0.15)"); g.addColorStop(0.8, "rgba(255,110,0,0.045)"); g.addColorStop(1, "rgba(255,110,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
+    ctx.globalCompositeOperation = "lighter";
+    for (k = 0; k < 64; k++) {                                 // the streamers of the corona, softer and fewer
+      var ang = rr() * 6.2832, len = R * (0.4 + 0.58 * Math.pow(rr(), 1.6)), w = R * (0.005 + 0.013 * rr()), a = 0.07 + 0.17 * rr(), s0 = R * r0 * 0.92;
+      var ux = Math.cos(ang), uy = Math.sin(ang), gx = ctx.createLinearGradient(c + ux * s0, c + uy * s0, c + ux * len, c + uy * len);
+      gx.addColorStop(0, "rgba(255,236,170," + a.toFixed(3) + ")"); gx.addColorStop(1, "rgba(255,170,60,0)");
+      ctx.fillStyle = gx; ctx.beginPath();
+      ctx.moveTo(c + ux * s0 - uy * w, c + uy * s0 + ux * w); ctx.lineTo(c + ux * len, c + uy * len); ctx.lineTo(c + ux * s0 + uy * w, c + uy * s0 - ux * w); ctx.closePath(); ctx.fill();
+    }
+    for (k = 0; k < 8; k++) {                                 // the four long spikes of a bright light, and four short ones between
+      var an = k * Math.PI / 4 + 0.19, long = k % 2 === 0, L2 = R * (long ? 1 : 0.62), w2 = R * (long ? 0.02 : 0.013), ux2 = Math.cos(an), uy2 = Math.sin(an), s1 = R * r0 * 0.7;
+      var g2 = ctx.createLinearGradient(c + ux2 * s1, c + uy2 * s1, c + ux2 * L2, c + uy2 * L2);
+      g2.addColorStop(0, "rgba(255,246,205," + (long ? 0.7 : 0.45) + ")"); g2.addColorStop(1, "rgba(255,190,80,0)");
+      ctx.fillStyle = g2; ctx.beginPath();
+      ctx.moveTo(c + ux2 * s1 - uy2 * w2, c + uy2 * s1 + ux2 * w2); ctx.lineTo(c + ux2 * L2, c + uy2 * L2); ctx.lineTo(c + ux2 * s1 + uy2 * w2, c + uy2 * s1 - ux2 * w2); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+  function paintSunDisc(cv) {
+    var n = cv.width, c = n / 2, Rd = c * SUN_DISC / SUN_HALF, ctx = cv.getContext("2d"), img = ctx.createImageData(n, n), d = img.data, x, y;
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+      var dx = x + 0.5 - c, dy = y + 0.5 - c, rho = Math.sqrt(dx * dx + dy * dy) / Rd, o = (y * n + x) * 4, rr, gg, bb, al;
+      if (rho <= 1.0) {
+        /* a smooth ball: hot yellow-white in the middle, gold, then a soft amber-orange towards the edge, with a gentle brightening towards the upper left that gives it roundness; no grain */
+        var mu = Math.sqrt(Math.max(0, 1 - rho * rho)), t = 1 - mu, tt = Math.pow(t, 1.25);
+        var hx = dx / Rd + 0.2, hy = dy / Rd + 0.22, hl = Math.exp(-(hx * hx + hy * hy) * 2.6);
+        rr = 255; gg = 245 - 92 * tt; bb = 196 - 150 * tt;
+        gg += 10 * hl; bb += 34 * hl * (1 - tt);
+        var fl = 0.985 + 0.015 * mu;
+        rr = Math.min(255, rr * fl); gg = Math.max(0, Math.min(255, gg * fl)); bb = Math.max(0, Math.min(255, bb * fl));
+        al = 255;
+      } else {                                                // the soft glowing edge of the Sun
+        /* the glow starts in exactly the colour of the ball's rim, so there is no ring between the two */
+        var e = rho - 1, q = (0.5 * Math.exp(-e * 9) + 0.36 * Math.exp(-e * 3.2)) * Math.max(0, 1 - e / 1.5);
+        rr = 255; gg = 153 + 60 * Math.min(1, e * 1.6); bb = 46 + 60 * Math.min(1, e * 1.6); al = q * 255;
+      }
+      d[o] = rr; d[o + 1] = gg; d[o + 2] = bb; d[o + 3] = al;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  /* ================================================================= the Moon: grey highlands, dark seas in their real places, craters, and a sphere lit from the Sun's side */
+  var MOON_R = 24, MOON_HALF = 58, MOON_PX = 256;
+  var MARIA = [                                                // [x, y (north up), rx, ry, depth]: after the Moon as the eye sees it from the north
+    [-0.30, 0.46, 0.30, 0.2, 0.55], [0.12, 0.52, 0.17, 0.12, 0.5], [0.34, 0.17, 0.25, 0.2, 0.52], [0.7, 0.32, 0.12, 0.09, 0.55],
+    [0.58, -0.1, 0.17, 0.2, 0.42], [-0.68, 0.06, 0.28, 0.46, 0.4], [-0.18, -0.36, 0.23, 0.17, 0.42], [-0.5, -0.4, 0.13, 0.12, 0.5],
+    [0.02, 0.86, 0.3, 0.07, 0.32], [-0.08, 0.1, 0.09, 0.1, 0.28], [0.35, -0.38, 0.12, 0.08, 0.3]
+  ];
+  var moonSprite = null;
+  function moonInit() {
+    if (moonSprite) return moonSprite;
+    var m = Math.round(MOON_R / MOON_HALF * MOON_PX / 2) * 2, c = m / 2, alb = new Float32Array(m * m), nx = new Float32Array(m * m), ny = new Float32Array(m * m), nz = new Float32Array(m * m), ins = new Float32Array(m * m);
+    var rr = rnd(2026), cr = [], i, x, y;
+    for (i = 0; i < 150; i++) { var q = Math.pow(rr(), 2.3); cr.push([(rr() * 2 - 1) * 0.95, (rr() * 2 - 1) * 0.95, 0.018 + 0.09 * q, 0.5 + 0.5 * rr()]); }
+    var BRIGHT = [[-0.12, -0.78, 0.05, 1.0], [-0.30, 0.08, 0.035, 0.9], [-0.53, 0.18, 0.03, 0.8], [-0.46, 0.42, 0.025, 0.9], [0.5, 0.18, 0.022, 0.6]];
+    for (y = 0; y < m; y++) for (x = 0; x < m; x++) {
+      var u = (x + 0.5 - c) / c, v = (y + 0.5 - c) / c, rho = Math.sqrt(u * u + v * v), k = y * m + x;
+      ins[k] = Math.max(0, Math.min(1, (1 - rho) * c + 0.5));
+      if (rho >= 1.02) continue;
+      var z = Math.sqrt(Math.max(0, 1 - rho * rho)); nx[k] = u; ny[k] = v; nz[k] = z;
+      var a = 0.70 + 0.24 * (fbm2(u * 5 + 2, v * 5 + 7, 3, 4) - 0.5) + 0.07 * (fbm2(u * 22 + 9, v * 22 + 1, 9, 2) - 0.5), j;
+      var yy = -v;                                             // north up
+      for (j = 0; j < MARIA.length; j++) {
+        var M = MARIA[j], ex = (u - M[0]) / M[2], ey = (yy - M[1]) / M[3], e = Math.sqrt(ex * ex + ey * ey) + (fbm2(u * 9 + j * 3, yy * 9, 21, 3) - 0.5) * 0.45;
+        a *= 1 - M[4] * smooth(1.0, 0.62, e);
+      }
+      for (j = 0; j < cr.length; j++) {
+        var C = cr[j], cx = u - C[0], cy = v - C[1], dd = Math.sqrt(cx * cx + cy * cy) / C[2];
+        if (dd < 1.5) a += (dd < 1 ? -0.07 * C[3] * (1 - dd * dd) : 0) + 0.10 * C[3] * Math.exp(-Math.pow((dd - 1.08) / 0.2, 2));
+      }
+      for (j = 0; j < BRIGHT.length; j++) { var B = BRIGHT[j], bx = u - B[0], by = yy - B[1], bd = Math.sqrt(bx * bx + by * by); a += 0.35 * B[3] * Math.exp(-Math.pow(bd / B[2], 2)); }
+      var ang = Math.atan2(yy + 0.78, u + 0.12), rd = Math.sqrt((u + 0.12) * (u + 0.12) + (yy + 0.78) * (yy + 0.78));       // the rays of Tycho
+      a += 0.12 * Math.max(0, Math.pow(Math.abs(Math.sin(ang * 6.5 + 1.1)), 22)) * Math.exp(-rd * 1.6) * (rd > 0.05 ? 1 : 0);
+      alb[k] = Math.max(0.08, Math.min(1.1, a));
+    }
+    moonSprite = { m: m, c: c, alb: alb, nx: nx, ny: ny, nz: nz, ins: ins };
+    return moonSprite;
+  }
+  /* i: the phase angle (0 at the Full Moon, 180 at the New), chi: the direction of the Sun on the screen, radians (x to the right, y down) */
+  function paintMoon(cv, iDeg, chi) {
+    var S = moonInit(), m = S.m, ctx = cv.getContext("2d"), n = cv.width, off = (n - m) / 2, img = ctx.createImageData(m, m), d = img.data;
+    var si = Math.sin(iDeg * RAD), lx = si * Math.cos(chi), ly = si * Math.sin(chi), lz = Math.cos(iDeg * RAD), k;
+    for (k = 0; k < m * m; k++) {
+      var al = S.ins[k], o = k * 4;
+      if (al <= 0) continue;
+      var lam = S.nx[k] * lx + S.ny[k] * ly + S.nz[k] * lz, lit = smooth(-0.04, 0.42, lam), I = S.alb[k] * (0.05 + 0.98 * lit) * (0.9 + 0.1 * S.nz[k]);
+      d[o] = Math.min(255, 236 * I + 7); d[o + 1] = Math.min(255, 232 * I + 10); d[o + 2] = Math.min(255, 224 * I + 18); d[o + 3] = al * 255;
+    }
+    ctx.clearRect(0, 0, n, n); ctx.putImageData(img, off, off);
+  }
+
+  /* ================================================================= the sky at one instant */
+  function sky(ms) {
+    var d = new Date(ms), t = A.MakeTime(d), gast = A.SiderealTime(d) * 15, rot = A.Rotation_EQJ_EQD(t);
+    function sub(vec) { var q = A.EquatorFromVector(A.RotateVector(rot, vec)); return { lat: q.dec, lon: wrap180(q.ra * 15 - gast) }; }
+    var sun = sub(A.GeoVector(A.Body.Sun, d, true)), moon = sub(A.GeoMoon(d));
+    return { ms: ms, sun: sun, moon: moon, sunLon: E.lonOf("sun", ms), moonLon: E.lonOf("moon", ms) };
+  }
+  function altAz(lat, lon, sub) {                              // height and compass bearing of a body over a place
+    var H = (lon - sub.lon) * RAD, p = lat * RAD, dl = sub.lat * RAD;
+    var alt = Math.asin(Math.sin(p) * Math.sin(dl) + Math.cos(p) * Math.cos(dl) * Math.cos(H)) * DEG;
+    var az = norm(Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(p) - Math.tan(dl) * Math.cos(p)) * DEG + 180);
+    return { alt: alt, az: az };
+  }
+
+  /* ================================================================= the night (a small canvas, smoothed by the browser) */
+  var NB = 480, shade = null;
+  function shadeInit() {
+    if (shade) return shade;
+    var n = NB * NB, sphi = new Float32Array(n), cphi = new Float32Array(n), slam = new Float32Array(n), clam = new Float32Array(n), inside = new Uint8Array(n), j, i;
+    for (j = 0; j < NB; j++) for (i = 0; i < NB; i++) {
+      var u = (i + 0.5) / NB * 2 - 1, v = (j + 0.5) / NB * 2 - 1, r = Math.sqrt(u * u + v * v), k = j * NB + i;
+      if (r > 1.004) continue;
+      var lat = (90 - COLAT * Math.min(1, r)) * RAD, lon = Math.atan2(u, v);
+      inside[k] = 1; sphi[k] = Math.sin(lat); cphi[k] = Math.cos(lat); slam[k] = Math.sin(lon); clam[k] = Math.cos(lon);
+    }
+    var soft = new Uint8Array(1024), bands = new Uint8Array(1024);
+    for (var m = 0; m < 1024; m++) {
+      var s = -m / 1023, h = Math.asin(Math.max(-1, s)) * DEG;             // the Sun's height, 0 to -90 degrees
+      soft[m] = Math.round(255 * 0.58 * smooth(0, 1.3, -h));                // one clean shade with a sharp edge, as on the Sunclock picture
+      var al;                                                              // civil, nautical and astronomical twilight, each a little darker
+      if (h > -6) al = 0.30 * smooth(0, 6, -h); else if (h > -12) al = 0.30 + 0.24 * smooth(6, 12, -h); else if (h > -18) al = 0.54 + 0.15 * smooth(12, 18, -h); else al = 0.69;
+      bands[m] = Math.round(255 * al);
+    }
+    shade = { sphi: sphi, cphi: cphi, slam: slam, clam: clam, inside: inside, soft: soft, bands: bands, img: null };
+    return shade;
+  }
+  function drawShade(cv, sun, moon, illum, twi) {
+    var S = shadeInit(), ctx = cv.getContext("2d");
+    if (!S.img) S.img = ctx.createImageData(NB, NB);
+    var data = S.img.data, sd = Math.sin(sun.lat * RAD), cd = Math.cos(sun.lat * RAD), cl = Math.cos(sun.lon * RAD), sl = Math.sin(sun.lon * RAD), n = NB * NB, k;
+    var md = Math.sin(moon.lat * RAD), mc = Math.cos(moon.lat * RAD), mcl = Math.cos(moon.lon * RAD), msl = Math.sin(moon.lon * RAD), lut = twi ? S.bands : S.soft, mk = 0.5 * illum;
+    for (k = 0; k < n; k++) {
+      var o = k * 4;
+      if (!S.inside[k]) { data[o + 3] = 0; continue; }
+      var alt = S.sphi[k] * sd + S.cphi[k] * cd * (S.clam[k] * cl + S.slam[k] * sl);
+      if (alt >= 0) { data[o + 3] = 0; continue; }
+      var a = lut[(-alt * 1023) | 0], ma = S.sphi[k] * md + S.cphi[k] * mc * (S.clam[k] * mcl + S.slam[k] * msl), ml = ma > 0 ? mk * Math.pow(ma, 0.7) : 0;
+      data[o] = 2 + 46 * ml; data[o + 1] = 7 + 66 * ml; data[o + 2] = 24 + 100 * ml; data[o + 3] = a * (1 - 0.8 * ml);
+    }
+    ctx.putImageData(S.img, 0, 0);
+  }
+
+  /* the same night on the flat map: one value for every half degree, the map centred on the longitude lcDeg */
+  var NBW = 720, NBH = 360, shadeF = null;
+  function drawShadeFlat(cv, lcDeg, sun, moon, illum, twi) {
+    var S = shadeInit(), ctx = cv.getContext("2d"), i, j;
+    if (!shadeF) {
+      shadeF = { img: ctx.createImageData(NBW, NBH), sp: new Float32Array(NBH), cp: new Float32Array(NBH), sl: new Float32Array(NBW), cl: new Float32Array(NBW), lc: null };
+      for (j = 0; j < NBH; j++) { var la = (90 - (j + 0.5) / NBH * 180) * RAD; shadeF.sp[j] = Math.sin(la); shadeF.cp[j] = Math.cos(la); }
+    }
+    var F = shadeF;
+    if (F.lc !== lcDeg) { F.lc = lcDeg; for (i = 0; i < NBW; i++) { var lo = (lcDeg - 180 + (i + 0.5) / NBW * 360) * RAD; F.sl[i] = Math.sin(lo); F.cl[i] = Math.cos(lo); } }
+    var data = F.img.data, sd = Math.sin(sun.lat * RAD), cd = Math.cos(sun.lat * RAD), cl = Math.cos(sun.lon * RAD), sl = Math.sin(sun.lon * RAD);
+    var md = Math.sin(moon.lat * RAD), mc = Math.cos(moon.lat * RAD), mcl = Math.cos(moon.lon * RAD), msl = Math.sin(moon.lon * RAD), lut = twi ? S.bands : S.soft, mk = 0.5 * illum;
+    for (j = 0; j < NBH; j++) {
+      var sp = F.sp[j], cp = F.cp[j];
+      for (i = 0; i < NBW; i++) {
+        var o = (j * NBW + i) * 4, alt = sp * sd + cp * cd * (F.cl[i] * cl + F.sl[i] * sl);
+        if (alt >= 0) { data[o + 3] = 0; continue; }
+        var a = lut[(-alt * 1023) | 0], ma = sp * md + cp * mc * (F.cl[i] * mcl + F.sl[i] * msl), ml = ma > 0 ? mk * Math.pow(ma, 0.7) : 0;
+        data[o] = 2 + 46 * ml; data[o + 1] = 7 + 66 * ml; data[o + 2] = 24 + 100 * ml; data[o + 3] = a * (1 - 0.8 * ml);
+      }
+    }
+    ctx.putImageData(F.img, 0, 0);
+  }
+
+  /* ================================================================= mount */
+  var instance = 0;
+  function mount(host) {
+    if (!A || !E || !Astro || host.getAttribute("data-mounted")) return;
+    host.setAttribute("data-mounted", "1");
+    var uid = "sc" + (++instance);
+
+    /* ----- state ----- */
+    var place = (function () {
+      var saved = store("tc_astro_place");                     // the same pin as the celestial clock on the RoTao page
+      if (saved) { try { var o = JSON.parse(saved); if (isFinite(o.lat) && isFinite(o.lon) && o.name) return o; } catch (e) { /* ignore */ } }
+      var tz = "", t;
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* ignore */ }
+      t = TZP[tz];
+      return t ? { name: t[0] + ", " + t[1], lat: t[3], lon: t[4], tz: tz } : GREENWICH;
+    })();
+    function flag(k, dflt) { var v = store("tc_sc_" + k); return v === null || v === undefined ? dflt : v === "1"; }
+    var opt = { grid: flag("grid", true), twi: flag("twi", true), trk: flag("trk", false), zod: flag("zod", false), hou: flag("hou", true), pla: flag("pla", true), utc: flag("utc", false) };
+    var flatOn = store("tc_sc_view") === "flat";
+    var clock = { base: Date.now(), perf: performance.now(), speed: 1, playing: true, subs: [], raf: 0, dirty: true };
+    clock.now = function () { return clock.playing ? clock.base + (performance.now() - clock.perf) * clock.speed : clock.base; };
+    function rebase() { clock.base = clock.now(); clock.perf = performance.now(); }
+    clock.kick = function () { clock.dirty = true; if (!clock.raf) clock.raf = requestAnimationFrame(loop); };
+    clock.set = function (ms) { clock.base = ms; clock.perf = performance.now(); clock.kick(); };
+    clock.setSpeed = function (s) { rebase(); clock.speed = s; clock.kick(); };
+    clock.play = function () { if (!clock.playing) { clock.perf = performance.now(); clock.playing = true; } clock.kick(); };
+    clock.pause = function () { rebase(); clock.playing = false; clock.kick(); };
+    clock.live = function () { clock.base = Date.now(); clock.perf = performance.now(); clock.speed = 1; clock.playing = true; clock.kick(); };
+    clock.isLive = function () { return clock.playing && clock.speed === 1 && Math.abs(clock.now() - Date.now()) < 1500; };
+    function loop() {
+      clock.raf = 0;
+      var ms = clock.now(), force = clock.dirty; clock.dirty = false;
+      for (var i = 0; i < clock.subs.length; i++) { try { clock.subs[i](ms, force); } catch (e) { if (window.console) console.error(e); } }
+      if (clock.playing && !document.hidden) clock.raf = requestAnimationFrame(loop);
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) clock.kick(); });
+    var maxSpeed = reduce ? 3 : SPEEDS.length - 1;
+
+    /* ----- the time zone the dial reads: the pin's (or the nearest known one), UTC, or the pin's own solar hour ----- */
+    var zoneCache = { at: -1e18, key: "", val: null };
+    function zoneAt(ms) {
+      var key = (opt.utc ? "u" : place.tz || "") + "|" + place.lon.toFixed(1);
+      if (zoneCache.val && zoneCache.key === key && Math.abs(ms - zoneCache.at) < 60000) return zoneCache.val;
+      var v;
+      if (opt.utc) v = { off: 0, tz: "UTC", label: "UTC" };
+      else {
+        if (place.tz) { try { var s = Astro.offsetSec(ms, place.tz); v = { off: s / 3600, tz: place.tz, label: gmt(s) + " " + place.tz }; } catch (e) { v = null; } }
+        if (!v) { var h = Math.round(place.lon / 15); v = { off: h, tz: "", label: gmt(h * 3600) + " (solar zone)" }; }
+      }
+      zoneCache = { at: ms, key: key, val: v };
+      return v;
+    }
+    function offAt(ms) {                                       // the offset at another instant of the same zone (a day with a clock change)
+      if (!opt.utc && place.tz) { try { return Astro.offsetSec(ms, place.tz) / 3600; } catch (e) { /* fall through */ } }
+      return zoneAt(ms).off;
+    }
+
+    /* ----- markup ----- */
+    var EXTRA = { "x:Cape Town": ["Cape Town", "ZA", -33.93, 18.42, "Africa/Johannesburg"], "x:Greenwich": ["Greenwich", "GB", 51.48, 0, "Europe/London"] };
+    var tzList = Object.keys(TZP).map(function (k) { return { k: k, n: TZP[k][0], c: TZP[k][1] }; }).concat(Object.keys(EXTRA).map(function (k) { return { k: k, n: EXTRA[k][0], c: EXTRA[k][1] }; })).sort(function (a, b) { return a.n.localeCompare(b.n, "en"); });
+    var placeOpts = '<option value="__pin">Dropped pin</option>' + tzList.map(function (t) { return '<option value="' + esc(t.k) + '">' + esc(t.n + ", " + t.c) + "</option>"; }).join("");
+    var IC = {
+      minus: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>',
+      plus: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M12 5v14"/></svg>',
+      play: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="f" d="M8 5.5v13l11-6.5z"/></svg>',
+      pause: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="f" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>',
+      loc: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle cx="12" cy="12" r="7.2"/></svg>',
+      save: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></svg>'
+    };
+    host.innerHTML =
+      '<div class="sc-grid">' +
+      '<div class="sc-stagewrap"><div class="sc-viewrow"><div class="sc-view" role="group" aria-label="Map view"><button type="button" class="sc-vb" data-view="round" aria-pressed="' + (flatOn ? "false" : "true") + '">Round</button><button type="button" class="sc-vb" data-view="flat" aria-pressed="' + (flatOn ? "true" : "false") + '">Flat</button></div></div><div class="sc-stage" data-stage role="img" aria-label="Sun and Moon clock" title="Tap the map to move the pin">' +
+      '<div class="sc-map" data-mapwrap><canvas data-map aria-hidden="true"></canvas><canvas data-shade width="' + NB + '" height="' + NB + '" aria-hidden="true"></canvas></div>' +
+      '<svg class="sc-under" data-under viewBox="-500 -500 1000 1000" aria-hidden="true" focusable="false"></svg>' +
+      '<div class="sc-moon" data-moon aria-hidden="true"><canvas width="' + MOON_PX + '" height="' + MOON_PX + '"></canvas></div>' +
+      '<div class="sc-sun" data-sun aria-hidden="true"><canvas class="sr" width="560" height="560"></canvas><canvas class="sd" width="384" height="384"></canvas></div>' +
+      '<svg class="sc-over" data-over viewBox="-500 -500 1000 1000" aria-hidden="true" focusable="false"></svg>' +
+      '</div>' +
+      '<div class="sc-flat" data-flat role="img" aria-label="Sun and Moon on a flat map" title="Tap the map to move the pin">' +
+      '<canvas class="sf-map" data-fmap aria-hidden="true"></canvas><canvas class="sf-shade" data-fshade width="' + NBW + '" height="' + NBH + '" aria-hidden="true"></canvas>' +
+      '<svg class="sf-svg" data-funder viewBox="0 0 2000 1140" aria-hidden="true" focusable="false"></svg>' +
+      '<canvas class="sf-sprites" data-fspr aria-hidden="true"></canvas>' +
+      '<svg class="sf-svg" data-fover viewBox="0 0 2000 1140" aria-hidden="true" focusable="false"></svg>' +
+      '</div></div>' +
+      '<div class="sc-side">' +
+      '<div class="sc-time"><p class="sc-clock" data-clock aria-live="off">--:--</p><p class="sc-date" data-date></p><p class="sc-place" data-placename></p><p class="sc-zone" data-zone></p><p class="sc-status" data-status></p></div>' +
+      '<dl class="sc-ev" data-ev></dl>' +
+      '<div class="sc-bar" data-bar aria-hidden="true"><span class="sc-bar-now" data-bar-now></span></div>' +
+      '<div class="sc-now" data-now-read></div>' +
+      '<div class="sc-ctl" role="group" aria-label="Clock controls">' +
+      '<div class="sc-row"><button type="button" class="sc-b" data-slow aria-label="Slower" title="Slower">' + IC.minus + '</button><button type="button" class="sc-b sc-play" data-play aria-label="Pause" title="Pause or play">' + IC.pause + '</button>' +
+      '<button type="button" class="sc-b" data-fast aria-label="Faster" title="Faster">' + IC.plus + '</button><button type="button" class="sc-b sc-txt" data-live title="Back to the real time">Now</button><span class="sc-speed" data-speed></span></div>' +
+      '<div class="sc-row sc-pinrow"><label class="sc-pin"><span class="sc-lab">Pin</span><select data-place aria-label="The pin: the place the dial and the sun times are for">' + placeOpts + '</select></label>' +
+      '<button type="button" class="sc-b" data-here aria-label="Use my location" title="Use my location">' + IC.loc + '</button></div>' +
+      '<details class="sc-more"><summary>Show, step and jump</summary><div class="sc-more-body">' +
+      '<fieldset class="sc-show"><legend class="sc-lab">Show</legend>' +
+      '<label><input type="checkbox" data-opt="grid"> Map grid</label><label><input type="checkbox" data-opt="twi"> Twilight bands</label><label><input type="checkbox" data-opt="trk"> Day paths of the Sun and Moon</label>' +
+      '<label class="sc-rounds"><input type="checkbox" data-opt="zod"> Zodiac ring</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="hou"> Houses and angles</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="pla"> Planets</label>' +
+      '<label><input type="checkbox" data-opt="utc"> Read the dial in UTC</label></fieldset>' +
+      '<div class="sc-block"><span class="sc-lab">Step</span><div class="sc-row sc-steps"><button type="button" class="sc-b sc-txt" data-step="-86400000">&minus;1 day</button><button type="button" class="sc-b sc-txt" data-step="-3600000">&minus;1 h</button><button type="button" class="sc-b sc-txt" data-step="3600000">+1 h</button><button type="button" class="sc-b sc-txt" data-step="86400000">+1 day</button></div></div>' +
+      '<div class="sc-block"><label class="sc-lab" for="' + uid + '-when">Jump to a date and time (the dial&rsquo;s own clock)</label><div class="sc-row"><input id="' + uid + '-when" type="datetime-local" step="60" min="1800-01-01T00:00" max="2199-12-31T23:59" data-when><button type="button" class="sc-b sc-txt" data-go>Go</button></div>' +
+      '<label class="sc-lab" for="' + uid + '-ev">Or jump to</label><select id="' + uid + '-ev" class="sc-sel" data-event><option value="">Choose a moment&hellip;</option><option value="full">The next Full Moon</option><option value="new">The next New Moon</option><option value="season">The next equinox or solstice</option><option value="rise">The next sunrise at the pin</option><option value="set">The next sunset at the pin</option></select></div>' +
+      '<p class="sc-hint">Or tap the map to drop the pin anywhere. The small dot is the pin and the thin ring (a line on the flat map) is its latitude.</p>' +
+      '<button type="button" class="sc-b sc-txt sc-save" data-save>' + IC.save + '<span data-save-lab>Save as a picture</span></button>' +
+      '</div></details>' +
+      '</div></div></div>' +
+      '<details class="sc-how"><summary>How to read the Sun and Moon clock</summary><div class="sc-how-body">' +
+      '<p><b>The map</b> is the Earth seen from above the North Pole, as on a Sunclock: the equator is the circle half way out, and the rim is 60° south. It is turned so that the middle meridian of the pin&rsquo;s time zone points straight down, and east lies to the right. The shaded part is night.</p>' +
+      '<p><b>The dial</b> reads the clock time of that zone: 12 at the bottom, 24 at the top, the hours running clockwise. The gold hand is the hour hand, the long blue one the minutes and the thin red line the seconds. Round noon the Sun stands near the gold hand; it can lie a little to one side of it, because the time zone is wider than the place and the Sun is not a perfect clock.</p>' +
+      '<p><b>The Sun and the Moon</b> stand over the points of the Earth where each is directly overhead. The Moon is drawn lit as she really is, with her bright side turned to the Sun. The more of her is lit, the more the night near her is lightened.</p>' +
+      '<p><b>Dawn and dusk</b> are civil twilight: the Sun six degrees below the horizon. <b>True noon</b> is when the Sun is highest at the pin. The times are for the pin and for the day on the dial, in the pin&rsquo;s own clock.</p>' +
+      '<p><b>The zodiac ring</b>, switched on under Show, brings back the celestial clock&rsquo;s outer rings (the zodiac, the houses of the pin and the planets) round a smaller map. Everything is worked out in your browser; nothing is sent anywhere.</p>' +
+      '<p><b>The flat map</b> (Flat, above the clock) shows the same Earth as an ordinary world map, centred on the middle meridian of the pin&rsquo;s time zone. The ruler along the top is the dial opened out: the gold marker stands at the clock time, and each number is where the Sun stands at that hour. As the day goes on the Sun walks west, to the left. The small clock in the corner has the three hands.</p>' +
+      '</div></details>';
+
+    var stage = host.querySelector("[data-stage]"), mapWrap = host.querySelector("[data-mapwrap]"), cvMap = host.querySelector("[data-map]"), cvShade = host.querySelector("[data-shade]");
+    var under = host.querySelector("[data-under]"), over = host.querySelector("[data-over]"), sunEl = host.querySelector("[data-sun]"), moonEl = host.querySelector("[data-moon]");
+    var q = function (s) { return host.querySelector(s); };
+    var flatEl = q("[data-flat]"), cvFMap = q("[data-fmap]"), cvFShade = q("[data-fshade]"), fUnder = q("[data-funder]"), cvFS = q("[data-fspr]"), fOver = q("[data-fover]");
+    host.classList.toggle("is-flat", flatOn);
+    var cvMoon = moonEl.querySelector("canvas"), cvSunR = sunEl.querySelector(".sr"), cvSunD = sunEl.querySelector(".sd");
+    paintSunRays(cvSunR); paintSunDisc(cvSunD); paintMoon(cvMoon, 90, 0);
+
+    /* ----- the layers drawn by script ----- */
+    var L = null, W = window.TCWheel || null, wheelLoading = null;
+    var gGeo, gParallel, gTrack, gSunPath, gMoonPath, gStatic, gZod, signEls = [], gHouse, cuspPath, anglePath, numEls = [], angEls = {}, gPl, plEls = {}, mcLine, icLine, gPin, pinRing, pinDot, pinTxt, gHands, hHour, hMin, hSec, hubs;
+    var staticKey = "";
+    var defsOver;
+
+    function layout() {
+      if (!opt.zod) return { RM: 478, ring: false };
+      var r = 500, o = { ring: true };
+      if (opt.pla && W) { o.RP = 476; o.RPB = 18; r = 452; }
+      if (opt.hou) { o.RH1 = r; o.RH0 = r - 28; r = o.RH0; }
+      o.RZ1 = r; o.RZ0 = r - 46; r = o.RZ0 - 4; o.RB1 = r; o.RB0 = r - 34; o.RM = o.RB0 - 6;
+      return o;
+    }
+    function rOf(lat) { return Math.min(L.RM, L.RM * (90 - lat) / COLAT); }
+
+    function buildLayers() {
+      var key = [opt.zod, opt.hou && opt.zod, opt.pla && opt.zod && !!W, opt.grid, small()].join(",");
+      if (key === staticKey && L) return false;
+      staticKey = key; L = layout();
+      under.innerHTML = ""; over.innerHTML = "";
+      var i, s, h, m;
+      var RM = L.RM;
+      /* the map's size on the stage */
+      var pct = f2(RM * 2 / 10) + "%";
+      mapWrap.style.width = pct;
+
+      /* --- under: the graticule, the day paths and the parallel of the pin, all in the frame with Greenwich straight down --- */
+      gGeo = el("g", { "class": "sc-geo" }, under);
+      if (opt.grid) {
+        var d1 = "", la, k;
+        for (k = 0; k < 24; k++) d1 += "M0 0L" + P(RM, k * 15);
+        for (la = -45; la <= 75; la += 15) { if (la === 0) continue; var rr = RM * (90 - la) / COLAT; d1 += "M" + f2(rr) + " 0A" + f2(rr) + " " + f2(rr) + " 0 1 0 " + f2(-rr) + " 0A" + f2(rr) + " " + f2(rr) + " 0 1 0 " + f2(rr) + " 0";
+        }
+        el("path", { d: d1, fill: "none", stroke: "rgba(255,255,255,0.16)", "stroke-width": "1.1" }, gGeo);
+        el("circle", { r: f2(RM * 90 / COLAT), fill: "none", stroke: "rgba(255,226,150,0.6)", "stroke-width": "1.7" }, gGeo);                                    // the equator
+        [23.44, -23.44, 66.56].forEach(function (lat) { el("circle", { r: f2(RM * (90 - lat) / COLAT), fill: "none", stroke: "rgba(255,226,150,0.38)", "stroke-width": "1.2", "stroke-dasharray": "6 6" }, gGeo); });
+      }
+      gSunPath = el("circle", { fill: "none", stroke: "rgba(255,214,96,0.8)", "stroke-width": "2", "stroke-dasharray": "2 9", "stroke-linecap": "round", display: "none" }, gGeo);
+      gMoonPath = el("circle", { fill: "none", stroke: "rgba(214,228,255,0.8)", "stroke-width": "2", "stroke-dasharray": "2 9", "stroke-linecap": "round", display: "none" }, gGeo);
+      gParallel = el("circle", { fill: "none", stroke: "rgba(255,200,64,0.78)", "stroke-width": "1.8" }, gGeo);
+      var rim0 = L.ring ? L.RM : 478;
+      el("circle", { r: rim0, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "2.2" }, under);
+
+      /* --- over: rims, the 24-hour numerals and ticks, and (optionally) the rings --- */
+      gStatic = el("g", null, over);
+      var tk = "", tk15 = "", tk5 = "", rOut = L.ring ? L.RB1 : 500, rIn0 = L.ring ? L.RB0 : RM;
+      if (!L.ring) {
+        el("circle", { r: (RM + 500) / 2, fill: "none", stroke: "#12384f", "stroke-width": 500 - RM }, gStatic);
+        el("circle", { r: 500, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "2" }, gStatic);
+      } else {
+        el("circle", { r: 500, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "3" }, gStatic);
+        el("circle", { r: (L.RB0 + L.RB1) / 2, fill: "none", stroke: "#091d33", "stroke-width": L.RB1 - L.RB0 }, gStatic);
+        el("circle", { r: (L.RZ0 + L.RZ1) / 2, fill: "none", stroke: "#07182b", "stroke-width": L.RZ1 - L.RZ0 }, gStatic);
+        if (opt.hou) el("circle", { r: (L.RH0 + L.RH1) / 2, fill: "none", stroke: "#0a2340", "stroke-width": L.RH1 - L.RH0 }, gStatic);
+        [L.RB0, L.RB1, L.RZ0, L.RZ1].concat(opt.hou ? [L.RH1] : []).forEach(function (r) { el("circle", { r: r, fill: "none", stroke: "rgba(201,165,90,0.85)", "stroke-width": "1.5" }, gStatic); });
+      }
+      for (m = 0; m < 288; m++) {                              // a tick every 5 minutes round the 24 hours (1.25 degrees); 24 at the top, 12 at the bottom
+        var ang = 180 - m * 1.25, hourTick = m % 12 === 0, quarter = m % 3 === 0, len = hourTick ? 13 : quarter ? 8 : 4;
+        var seg = "M" + P(L.ring ? L.RB1 : 499, ang) + "L" + P((L.ring ? L.RB1 : 499) - len, ang);
+        if (hourTick) tk += seg; else if (quarter) tk15 += seg; else tk5 += seg;
+      }
+      el("path", { d: tk5, fill: "none", stroke: "rgba(239,228,198,0.34)", "stroke-width": "1" }, gStatic);
+      el("path", { d: tk15, fill: "none", stroke: "rgba(239,228,198,0.62)", "stroke-width": "1.3" }, gStatic);
+      el("path", { d: tk, fill: "none", stroke: "#efe4c6", "stroke-width": "2.2" }, gStatic);
+      var sm = small();
+      for (h = 1; h <= 24; h++) {
+        var every3 = h % 3 === 0;
+        if (L.ring && sm && !every3) continue;
+        var rad = L.ring ? L.RB0 + 14 : RM - 33, fs = L.ring ? (sm ? 25 : (every3 ? 21 : 15)) : (sm ? 40 : 38);
+        var tp = pol(rad, 180 - h * 15), tx = el("text", { x: f2(tp[0]), y: f2(tp[1]), "text-anchor": "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": fs, "font-weight": L.ring ? (every3 ? 600 : 400) : 500, "font-variant-numeric": "tabular-nums" }, gStatic);
+        if (L.ring) { tx.setAttribute("fill", every3 ? "#efe4c6" : "#b2a481"); }
+        else { tx.setAttribute("fill", "#ffffff"); tx.setAttribute("stroke", "rgba(6,28,44,0.78)"); tx.setAttribute("stroke-width", "6"); tx.setAttribute("paint-order", "stroke"); tx.setAttribute("stroke-linejoin", "round"); }
+        tx.textContent = h;
+      }
+
+      /* the rings */
+      gZod = null; gHouse = null; gPl = null; signEls = []; numEls = []; angEls = {}; plEls = {}; mcLine = icLine = null;
+      if (L.ring) {
+        gZod = el("g", null, over);
+        for (s = 0; s < 12; s++) {
+          var a0 = s * 30, a1 = a0 + 30;
+          el("path", { d: "M" + P(L.RZ1, a0) + "A" + L.RZ1 + " " + L.RZ1 + " 0 0 0 " + P(L.RZ1, a1) + "L" + P(L.RZ0, a1) + "A" + L.RZ0 + " " + L.RZ0 + " 0 0 1 " + P(L.RZ0, a0) + "Z", fill: TINT[s % 4] }, gZod);
+        }
+        var bnd = "", t1 = "", t5 = "", t10 = "", Ld;
+        for (Ld = 0; Ld < 360; Ld++) {
+          if (Ld % 30 === 0) { bnd += "M" + P(L.RZ0, Ld) + "L" + P(L.RZ1, Ld); continue; }
+          var ln = Ld % 10 === 0 ? 14 : Ld % 5 === 0 ? 10 : 6, sg = "M" + P(L.RZ1, Ld) + "L" + P(L.RZ1 - ln, Ld);
+          if (Ld % 10 === 0) t10 += sg; else if (Ld % 5 === 0) t5 += sg; else t1 += sg;
+        }
+        el("path", { d: t1, fill: "none", stroke: "rgba(240,226,190,0.5)", "stroke-width": "0.9" }, gZod);
+        el("path", { d: t5, fill: "none", stroke: "rgba(240,226,190,0.8)", "stroke-width": "1.2" }, gZod);
+        el("path", { d: t10, fill: "none", stroke: "#f0e2be", "stroke-width": "1.5" }, gZod);
+        el("path", { d: bnd, fill: "none", stroke: "#c9a55a", "stroke-width": "1.7" }, gZod);
+        for (s = 0; s < 12; s++) signEls.push(el("path", { d: GL[SIGNS[s]] || "", fill: ELCOL[s % 4], stroke: ELCOL[s % 4], "stroke-width": "3", "stroke-linejoin": "round" }, over));
+        if (opt.hou) {
+          gHouse = el("g", null, over);
+          mcLine = el("line", { x1: 0, y1: 0, stroke: "#f0d089", "stroke-width": "2", "stroke-dasharray": "9 7", opacity: "0.9" }, gHouse);
+          icLine = el("line", { x1: 0, y1: 0, stroke: "#f0d089", "stroke-width": "1.6", "stroke-dasharray": "5 9", opacity: "0.4" }, gHouse);
+          cuspPath = el("path", { fill: "none", stroke: "rgba(201,165,90,0.65)", "stroke-width": "1.3" }, gHouse);
+          anglePath = el("path", { fill: "none", stroke: "#f0d089", "stroke-width": "2.6" }, gHouse);
+          for (i = 0; i < 12; i++) { var tn = el("text", { "text-anchor": "middle", "dominant-baseline": "central", fill: "#cfd8dc", "font-size": sm ? 19 : 16, "font-weight": 600, "font-family": SANS }, gHouse); tn.textContent = i + 1; numEls.push(tn); }
+          ["AC", "MC", "DC", "IC"].forEach(function (kk) {
+            var g = el("g", null, gHouse);
+            el("rect", { x: -16, y: -10, width: 32, height: 20, rx: 10, fill: "#f0d089" }, g);
+            var tt = el("text", { "text-anchor": "middle", "dominant-baseline": "central", fill: "#0a1a2c", "font-size": sm ? 16 : 13, "font-weight": 700, "font-family": SANS }, g); tt.textContent = kk;
+            angEls[kk] = g;
+          });
+        }
+        if (L.RP && W) {
+          gPl = el("g", null, over);
+          BODIES.forEach(function (k) {
+            var g = el("g", null, gPl), ti = el("title", null, g), col = W.PAL.night[k] || W.PAL.night.grayDeg;
+            var lead = el("path", { fill: "none", stroke: col, "stroke-width": "1.6" }, g), bead = el("g", null, g);
+            el("circle", { r: L.RPB, fill: "#07182b", stroke: "rgba(201,165,90,0.75)", "stroke-width": "1.5" }, bead);
+            var gl = el("g", { transform: "scale(0.3) translate(-50 -50)" }, bead); gl.innerHTML = W.GLYPH[k](col);
+            var rt = el("text", { x: 14, y: 17, "text-anchor": "middle", fill: "#ff6a7c", "font-size": 14, "font-weight": 700, "font-family": SANS, display: "none" }, bead); rt.textContent = "R";
+            plEls[k] = { g: g, lead: lead, bead: bead, retro: rt, title: ti };
+          });
+        }
+      }
+
+      /* the pin, then the hands on top */
+      gPin = el("g", null, over);
+      pinRing = el("circle", { r: 11, fill: "rgba(255,200,64,0.22)", stroke: "#ffc840", "stroke-width": "2.2" }, gPin);
+      pinDot = el("circle", { r: 4, fill: "#ffc840" }, gPin);
+      pinTxt = el("text", { x: 15, y: -10, fill: "#fff", "font-size": sm ? 26 : 19, "font-weight": 600, "font-family": SANS, "paint-order": "stroke", stroke: "rgba(4,12,24,0.9)", "stroke-width": "4.5", "stroke-linejoin": "round" }, gPin);
+      defsOver = el("defs", null, over);
+      var gh = el("linearGradient", { id: uid + "-gh", x1: 0, y1: 1, x2: 0, y2: 0 }, defsOver);
+      el("stop", { offset: "0", "stop-color": "#ffd23f", "stop-opacity": "0.62" }, gh); el("stop", { offset: "0.5", "stop-color": "#ffd23f", "stop-opacity": "0.26" }, gh); el("stop", { offset: "1", "stop-color": "#ffd23f", "stop-opacity": "0.04" }, gh);
+      var gm = el("linearGradient", { id: uid + "-gm", x1: 0, y1: 1, x2: 0, y2: 0 }, defsOver);
+      el("stop", { offset: "0", "stop-color": "#7fe3ff", "stop-opacity": "0.62" }, gm); el("stop", { offset: "0.5", "stop-color": "#7fe3ff", "stop-opacity": "0.24" }, gm); el("stop", { offset: "1", "stop-color": "#7fe3ff", "stop-opacity": "0.03" }, gm);
+      gHands = el("g", { "class": "sc-hands" }, over);
+      var LH = RM * 0.68, LM = RM * 0.93;
+      function kite(Lh, w, k, tail) { return "M0 " + f2(-Lh) + "L" + f2(w) + " " + f2(-k * Lh) + "L0 " + f2(tail) + "L" + f2(-w) + " " + f2(-k * Lh) + "Z"; }
+      hMin = el("path", { d: kite(LM, RM * 0.034, 0.2, 40), fill: "url(#" + uid + "-gm)", stroke: "#7fe3ff", "stroke-width": "2.2", "stroke-linejoin": "round" }, gHands);
+      hHour = el("path", { d: kite(LH, RM * 0.054, 0.17, 36), fill: "url(#" + uid + "-gh)", stroke: "#ffd23f", "stroke-width": "2.6", "stroke-linejoin": "round" }, gHands);
+      hSec = el("g", null, gHands);
+      el("line", { x1: 0, y1: 40, x2: 0, y2: f2(-(RM - 2)), stroke: "#ff5a4a", "stroke-width": "2.2", "stroke-linecap": "round" }, hSec);
+      el("circle", { cy: 40, r: 5, fill: "#ff5a4a" }, hSec);
+      hubs = el("g", null, gHands);
+      el("circle", { r: 17, fill: "rgba(8,24,40,0.55)", stroke: "#ffd23f", "stroke-width": "2.4" }, hubs); el("circle", { r: 5.5, fill: "#ffd23f" }, hubs); el("circle", { r: 2.2, fill: "#ff5a4a" }, hubs);
+      return true;
+    }
+    function small() { var w = (flatOn ? flatEl : stage).clientWidth; return w > 0 && w < 560; }
+
+    /* ----- the painted Earth: resampled from the equirectangular texture into the polar view ----- */
+    var tex = null, texCv = null, texSpan = 180, mapPx = 0, mapTimer = 0;
+    var TEX_SRC = "img/earth-blue-marble-full.webp";
+    /* a small copy of the same picture travels inside this file: if the big one cannot be fetched or read (a half-finished update, a file:// preview), the Earth is still land and sea */
+    var TEX_SMALL = "data:image/webp;base64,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";
+    function loadTexture() {
+      function attempt(src, next, tag) {
+        var img = new Image(); img.decoding = "async";
+        img.onload = function () {
+          var c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+          var cx = c.getContext("2d", { willReadFrequently: true }), ok = true; cx.drawImage(img, 0, 0);
+          try { tex = { w: c.width, h: c.height, d: cx.getImageData(0, 0, c.width, c.height).data }; texCv = c; texSpan = 360 * c.height / c.width; } catch (e) { ok = false; }
+          if (ok) { host.setAttribute("data-tex", tag || "main"); paintMap(true); paintFlatMap(true); stage.classList.add("is-ready"); flatEl.classList.add("is-ready"); } else next();
+        };
+        img.onerror = next;
+        img.src = src;
+      }
+      var root = window.TC && window.TC.ROOT ? window.TC.ROOT : "";
+      function small() {
+        attempt(TEX_SMALL, function () { host.setAttribute("data-tex", "none"); tex = null; texCv = null; paintMap(true); paintFlatMap(true); stage.classList.add("is-ready"); flatEl.classList.add("is-ready"); }, "small");
+      }
+      attempt(root + TEX_SRC, function () {                    // the picture file could not be read: try the same picture as a data address, then the small copy
+        if (window.TC_EARTH_DATA) { attempt(window.TC_EARTH_DATA, small, "data"); return; }
+        var s = document.createElement("script"); s.src = root + "js/earth-world-data.js";
+        s.onload = function () { if (window.TC_EARTH_DATA) attempt(window.TC_EARTH_DATA, small, "data"); else small(); };
+        s.onerror = small; document.head.appendChild(s);
+      });
+    }
+    function paintMap(force) {
+      var w = stage.clientWidth; if (!w) return;
+      var dpr = Math.min(2.5, window.devicePixelRatio || 1), px = Math.max(320, Math.min(2000, Math.round(w * 0.956 * dpr)));
+      if (!force && Math.abs(px - mapPx) / Math.max(px, 1) < 0.15) return;
+      mapPx = px; cvMap.width = px; cvMap.height = px;
+      var ctx = cvMap.getContext("2d"), n = px, c = n / 2, R = c - 0.5, i, j;
+      if (!tex) {                                              // no picture: a plain sea
+        var g = ctx.createRadialGradient(c, c, 0, c, c, R); g.addColorStop(0, "#1a5a86"); g.addColorStop(1, "#0b3158"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R, 0, 6.2832); ctx.fill(); return;
+      }
+      var out = ctx.createImageData(n, n), od = out.data, td = tex.d, tw = tex.w, th = tex.h;
+      for (j = 0; j < n; j++) {
+        var v = (j + 0.5 - c) / R;
+        for (i = 0; i < n; i++) {
+          var u = (i + 0.5 - c) / R, r = Math.sqrt(u * u + v * v), o = (j * n + i) * 4;
+          if (r > 1.002) { od[o + 3] = 0; continue; }
+          var fy = Math.min(r, 1) * (COLAT / texSpan) * th - 0.5, fx = (Math.atan2(u, v) * DEG + 180) / 360 * tw - 0.5;
+          var y0 = Math.floor(fy), x0 = Math.floor(fx), ty = fy - y0, tx = fx - x0, y1 = y0 + 1;
+          if (y0 < 0) y0 = 0; if (y1 > th - 1) y1 = th - 1; if (y0 > th - 1) y0 = th - 1;
+          var xa = ((x0 % tw) + tw) % tw, xb = (xa + 1) % tw, o00 = (y0 * tw + xa) * 4, o10 = (y0 * tw + xb) * 4, o01 = (y1 * tw + xa) * 4, o11 = (y1 * tw + xb) * 4;
+          var w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+          od[o] = td[o00] * w00 + td[o10] * w10 + td[o01] * w01 + td[o11] * w11;
+          od[o + 1] = td[o00 + 1] * w00 + td[o10 + 1] * w10 + td[o01 + 1] * w01 + td[o11 + 1] * w11;
+          od[o + 2] = td[o00 + 2] * w00 + td[o10 + 2] * w10 + td[o01 + 2] * w01 + td[o11 + 2] * w11;
+          od[o + 3] = Math.max(0, Math.min(1, (1.002 - r) * R)) * 255;
+        }
+      }
+      ctx.putImageData(out, 0, 0);
+    }
+    function onResize() {
+      clearTimeout(mapTimer);
+      mapTimer = setTimeout(function () {
+        if (flatOn) { flatResize(); clock.kick(); return; }
+        var rebuilt = buildLayers(); paintMap(false); clock.kick(); if (rebuilt) cur.lc = null;
+      }, 120);
+    }
+    if ("ResizeObserver" in window) { var ro = new ResizeObserver(onResize); ro.observe(stage); ro.observe(flatEl); } else window.addEventListener("resize", onResize);
+
+    /* ----- the day's events at the pin: dawn, sunrise, true noon, sunset, dusk, daylight, moonrise and moonset ----- */
+    var evCache = null;
+    function dayBounds(ms) {
+      var z = zoneAt(ms), local = new Date(ms + z.off * 3600000), y = local.getUTCFullYear(), mo = local.getUTCMonth(), d = local.getUTCDate(), start = null, end = null;
+      if (z.tz && z.tz !== "UTC") {
+        try {
+          start = Astro.localToUtc(y, mo + 1, d, 0, 0, z.tz).ms; var nx = new Date(Date.UTC(y, mo, d + 1));
+          end = Astro.localToUtc(nx.getUTCFullYear(), nx.getUTCMonth() + 1, nx.getUTCDate(), 0, 0, z.tz).ms;
+        } catch (e) { start = null; }
+      }
+      if (start === null) { start = Date.UTC(y, mo, d) - z.off * 3600000; end = start + 86400000; }
+      return { start: start, end: end, y: y, mo: mo, d: d };
+    }
+    function tms(t) { return t && t.date ? t.date.getTime() : null; }
+    function sunTimes(start, end, ob) {
+      var r = { rise: null, set: null, dawn: null, dusk: null, noon: null, noonAlt: null };
+      function within(t) { return t !== null && t >= start && t < end ? t : null; }
+      try { r.rise = within(tms(A.SearchRiseSet(A.Body.Sun, ob, +1, new Date(start), 1.05))); } catch (e) { /* none */ }
+      try { r.set = within(tms(A.SearchRiseSet(A.Body.Sun, ob, -1, new Date(start), 1.05))); } catch (e) { /* none */ }
+      try { r.dawn = within(tms(A.SearchAltitude(A.Body.Sun, ob, +1, new Date(start), 1.05, -6))); } catch (e) { /* none */ }
+      try { r.dusk = within(tms(A.SearchAltitude(A.Body.Sun, ob, -1, new Date(start), 1.05, -6))); } catch (e) { /* none */ }
+      try { var h = A.SearchHourAngle(A.Body.Sun, ob, 0, new Date(start), +1); if (h) { r.noon = within(tms(h.time)); r.noonAlt = h.hor.altitude; } } catch (e) { /* none */ }
+      return r;
+    }
+    function daylightOf(st, start, end, ob) {
+      if (st.rise !== null && st.set !== null && st.set > st.rise) return st.set - st.rise;
+      var tot = 0, t;                                          // the Sun never rises or sets that day, or does only one of them: count the minutes it is up
+      for (t = start; t < end; t += 600000) { var s = sky(t), aa = altAz(place.lat, place.lon, s.sun); if (aa.alt > -0.833) tot += 600000; }
+      return tot;
+    }
+    function events(ms) {
+      var b = dayBounds(ms), key = b.start + "|" + place.lat.toFixed(2) + "|" + place.lon.toFixed(2) + "|" + (opt.utc ? "u" : "");
+      if (evCache && evCache.key === key) return evCache;
+      var ob = new A.Observer(place.lat, place.lon, 0), st = sunTimes(b.start, b.end, ob), ev = { key: key, start: b.start, end: b.end, st: st, moonrise: null, moonset: null, dl: null, dlDelta: null, polar: null };
+      try { var mr = tms(A.SearchRiseSet(A.Body.Moon, ob, +1, new Date(b.start), 1.05)); ev.moonrise = mr !== null && mr >= b.start && mr < b.end ? mr : null; } catch (e) { /* none */ }
+      try { var ms2 = tms(A.SearchRiseSet(A.Body.Moon, ob, -1, new Date(b.start), 1.05)); ev.moonset = ms2 !== null && ms2 >= b.start && ms2 < b.end ? ms2 : null; } catch (e) { /* none */ }
+      ev.dl = daylightOf(st, b.start, b.end, ob);
+      if (st.rise === null && st.set === null) ev.polar = ev.dl > 43200000 ? "day" : "night";
+      try {
+        var pstart = b.start - 86400000, pend = b.start, ps = sunTimes(pstart, pend, ob);
+        if (st.rise !== null && st.set !== null && ps.rise !== null && ps.set !== null) ev.dlDelta = ev.dl - (ps.set - ps.rise);
+      } catch (e) { /* none */ }
+      evCache = ev;
+      return ev;
+    }
+
+    /* ----- the flat map: the same Earth as an ordinary world map, centred on the middle meridian of the zone the dial reads ----- */
+    var FW = 2000, FRT = 80, FMH = 1000, FRB = 60, FH = FRT + FMH + FRB;
+    var fS = { key: "", sKey: "", sprKey: "", px: 0, mapLc: null }, fe = {};
+    function fx(lon, lc) { return ((((lon - (lc - 180)) % 360) + 360) % 360) / 360 * FW; }
+    function fy(lat) { return FRT + (90 - lat) / 180 * FMH; }
+    function lonLabel(v) { v = wrap180(v); var a = Math.round(Math.abs(v)); return a === 0 || a === 180 ? a + "°" : a + "°" + (v > 0 ? "E" : "W"); }
+
+    function paintFlatMap(force) {
+      var w = flatEl.clientWidth; if (!w) return;
+      var dpr = Math.min(2.5, window.devicePixelRatio || 1), px = Math.max(480, Math.min(2880, Math.round(w * dpr))), lc = cur.flc === undefined ? 0 : cur.flc;
+      if (!force && px === fS.px && lc === fS.mapLc) return;
+      fS.px = px; fS.mapLc = lc;
+      var cw = px, ch = Math.round(px / 2); cvFMap.width = cw; cvFMap.height = ch;
+      var ctx = cvFMap.getContext("2d");
+      if (!texCv) { var g = ctx.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, "#1a5a86"); g.addColorStop(1, "#0b3158"); ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch); return; }
+      ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+      var off = (((lc % 360) + 360) % 360) / 360 * cw;       // the texture starts at longitude -180, the canvas at lc - 180
+      ctx.drawImage(texCv, 0, 0, texCv.width, texCv.height, -off, 0, cw, ch);
+      ctx.drawImage(texCv, 0, 0, texCv.width, texCv.height, cw - off, 0, cw, ch);
+    }
+    function flatResize() {
+      var w = flatEl.clientWidth; if (!w) return;
+      var dpr = Math.min(2.5, window.devicePixelRatio || 1), pw = Math.max(480, Math.min(2880, Math.round(w * dpr)));
+      if (cvFS.width !== pw) { cvFS.width = pw; cvFS.height = Math.round(pw / 2); }
+      paintFlatMap(false); fS.key = ""; fS.sprKey = "";
+    }
+
+    function buildFlat(lc) {
+      var sm = small(), W = FW, RT = FRT, MH = FMH, i, k, m, h, seg;
+      fUnder.innerHTML = ""; fOver.innerHTML = "";
+      /* under: the graticule (every 15 degrees, so that the meridians are the hours), the paths of the Sun and the Moon, the pin's parallel */
+      var gg = el("g", null, fUnder);
+      if (opt.grid) {
+        var d = "";
+        for (k = 1; k < 24; k++) { var xx = f2(k * W / 24); d += "M" + xx + " " + RT + "L" + xx + " " + (RT + MH); }
+        for (var la = -75; la <= 75; la += 15) { if (la === 0) continue; var yy = f2(fy(la)); d += "M0 " + yy + "L" + W + " " + yy; }
+        el("path", { d: d, fill: "none", stroke: "rgba(255,255,255,0.17)", "stroke-width": "1.6" }, gg);
+        el("path", { d: "M0 " + f2(fy(0)) + "L" + W + " " + f2(fy(0)), fill: "none", stroke: "rgba(255,226,150,0.62)", "stroke-width": "2.6" }, gg);
+        [23.44, -23.44, 66.56, -66.56].forEach(function (l2) { var y2 = f2(fy(l2)); el("path", { d: "M0 " + y2 + "L" + W + " " + y2, fill: "none", stroke: "rgba(255,226,150,0.4)", "stroke-width": "1.8", "stroke-dasharray": "10 10" }, gg); });
+      }
+      fe.sunPath = el("line", { x1: 0, x2: W, fill: "none", stroke: "rgba(255,214,96,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
+      fe.moonPath = el("line", { x1: 0, x2: W, fill: "none", stroke: "rgba(214,228,255,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
+      fe.par = el("line", { x1: 0, x2: W, stroke: "rgba(255,200,64,0.8)", "stroke-width": "2.2" }, gg);
+
+      /* over: the two rulers, the frame, the pin, the hour marker and the small clock */
+      var go = el("g", null, fOver);
+      el("rect", { x: 0, y: 0, width: W, height: RT, fill: "#12384f" }, go);
+      el("rect", { x: 0, y: RT + MH, width: W, height: FRB, fill: "#12384f" }, go);
+      el("rect", { x: 1.5, y: RT, width: W - 3, height: MH, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "3" }, go);
+      var t5 = "", t15 = "", t60 = "";
+      for (m = 0; m <= 288; m++) {                             // a tick every 5 minutes: hour 0 at the right edge, 12 in the middle, 24 at the left (the Sun walks west, to the left)
+        var xh = f2(W * (288 - m) / 288), len = m % 12 === 0 ? 24 : m % 3 === 0 ? 15 : 8;
+        seg = "M" + xh + " " + RT + "L" + xh + " " + (RT - len);
+        if (m % 12 === 0) t60 += seg; else if (m % 3 === 0) t15 += seg; else t5 += seg;
+      }
+      el("path", { d: t5, fill: "none", stroke: "rgba(239,228,198,0.34)", "stroke-width": "1.4" }, go);
+      el("path", { d: t15, fill: "none", stroke: "rgba(239,228,198,0.62)", "stroke-width": "1.8" }, go);
+      el("path", { d: t60, fill: "none", stroke: "#efe4c6", "stroke-width": "3" }, go);
+      for (h = 0; h <= 24; h++) {
+        if (sm && h % 3 !== 0) continue;
+        var tx = el("text", { x: f2(W * (24 - h) / 24), y: 32, "text-anchor": h === 24 ? "start" : h === 0 ? "end" : "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": sm ? 46 : 34, "font-weight": 600, fill: "#efe4c6", "font-variant-numeric": "tabular-nums" }, go);
+        if (h === 24) tx.setAttribute("x", 12); if (h === 0) tx.setAttribute("x", W - 12);
+        tx.textContent = h;
+      }
+      var lt = "";
+      for (k = 0; k <= 24; k++) { var xl = f2(k * W / 24); lt += "M" + xl + " " + (RT + MH) + "L" + xl + " " + (RT + MH + (k % 2 === 0 ? 18 : 10)); }
+      el("path", { d: lt, fill: "none", stroke: "rgba(239,228,198,0.6)", "stroke-width": "2" }, go);
+      for (k = 0; k <= 24; k += sm ? 4 : 2) {
+        var lx = el("text", { x: f2(k * W / 24), y: RT + MH + 40, "text-anchor": k === 0 ? "start" : k === 24 ? "end" : "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": sm ? 40 : 30, "font-weight": 500, fill: "#cdbf9b" }, go);
+        if (k === 0) lx.setAttribute("x", 12); if (k === 24) lx.setAttribute("x", W - 12);
+        lx.textContent = lonLabel(lc - 180 + k * 15);
+      }
+      /* the pin */
+      fe.pin = el("g", null, fOver);
+      el("circle", { r: 15, fill: "rgba(255,200,64,0.22)", stroke: "#ffc840", "stroke-width": "3" }, fe.pin); el("circle", { r: 5.5, fill: "#ffc840" }, fe.pin);
+      fe.pinTxt = el("text", { x: 22, y: -16, fill: "#fff", "font-size": sm ? 44 : 32, "font-weight": 600, "font-family": SANS, "paint-order": "stroke", stroke: "rgba(4,12,24,0.9)", "stroke-width": "7", "stroke-linejoin": "round" }, fe.pin);
+      /* the hour marker: where the Sun stands at the clock time of the zone (the gold hand of the round clock, opened out) */
+      fe.hourMk = el("g", null, fOver);
+      el("line", { x1: 0, y1: RT, x2: 0, y2: RT + MH, stroke: "rgba(255,210,63,0.5)", "stroke-width": "2.4", "stroke-dasharray": "14 10" }, fe.hourMk);
+      el("path", { d: "M0 " + (RT + 12) + "L-17 " + (RT - 26) + "L17 " + (RT - 26) + "Z", fill: "#ffd23f", stroke: "#3a2a00", "stroke-width": "2", "stroke-linejoin": "round" }, fe.hourMk);
+      /* the small clock, bottom left, with the three hands */
+      var R = sm ? 178 : 126, cx = 30 + R, cy = RT + MH - R - 30, gd = el("g", { transform: "translate(" + cx + " " + cy + ")" }, fOver);
+      var defs = el("defs", null, gd);
+      var ga = el("linearGradient", { id: uid + "-fgh", x1: 0, y1: 1, x2: 0, y2: 0 }, defs);
+      el("stop", { offset: "0", "stop-color": "#ffd23f", "stop-opacity": "0.62" }, ga); el("stop", { offset: "0.5", "stop-color": "#ffd23f", "stop-opacity": "0.26" }, ga); el("stop", { offset: "1", "stop-color": "#ffd23f", "stop-opacity": "0.05" }, ga);
+      var gb = el("linearGradient", { id: uid + "-fgm", x1: 0, y1: 1, x2: 0, y2: 0 }, defs);
+      el("stop", { offset: "0", "stop-color": "#7fe3ff", "stop-opacity": "0.62" }, gb); el("stop", { offset: "0.5", "stop-color": "#7fe3ff", "stop-opacity": "0.24" }, gb); el("stop", { offset: "1", "stop-color": "#7fe3ff", "stop-opacity": "0.04" }, gb);
+      el("circle", { r: R, fill: "rgba(5,18,34,0.78)", stroke: "#c9a55a", "stroke-width": "3.2" }, gd);
+      var dt = "";
+      for (h = 0; h < 24; h++) { var aa = h * 15 * RAD, l1 = h % 6 === 0 ? 0.2 : 0.11; dt += "M" + f2(Math.sin(aa) * R * 0.96) + " " + f2(-Math.cos(aa) * R * 0.96) + "L" + f2(Math.sin(aa) * R * (0.96 - l1)) + " " + f2(-Math.cos(aa) * R * (0.96 - l1)); }
+      el("path", { d: dt, fill: "none", stroke: "#efe4c6", "stroke-width": "2.4" }, gd);
+      [["24", 0, -1], ["6", 1, 0], ["12", 0, 1], ["18", -1, 0]].forEach(function (n) {
+        var t = el("text", { x: f2(n[1] * R * 0.58), y: f2(n[2] * R * 0.58), "text-anchor": "middle", "dominant-baseline": "central", "font-family": SANS, "font-size": R * 0.2, "font-weight": 600, fill: "#efe4c6" }, gd); t.textContent = n[0];
+      });
+      function kite(Lh, w, kk, tail) { return "M0 " + f2(-Lh) + "L" + f2(w) + " " + f2(-kk * Lh) + "L0 " + f2(tail) + "L" + f2(-w) + " " + f2(-kk * Lh) + "Z"; }
+      var gh = el("g", { "class": "sc-hands" }, gd);
+      fe.hM = el("path", { d: kite(R * 0.84, R * 0.048, 0.2, R * 0.18), fill: "url(#" + uid + "-fgm)", stroke: "#7fe3ff", "stroke-width": "2.2", "stroke-linejoin": "round" }, gh);
+      fe.hH = el("path", { d: kite(R * 0.57, R * 0.075, 0.17, R * 0.17), fill: "url(#" + uid + "-fgh)", stroke: "#ffd23f", "stroke-width": "2.6", "stroke-linejoin": "round" }, gh);
+      fe.hS = el("g", null, gh);
+      el("line", { x1: 0, y1: R * 0.18, x2: 0, y2: -(R * 0.93), stroke: "#ff5a4a", "stroke-width": "2.4", "stroke-linecap": "round" }, fe.hS);
+      el("circle", { r: R * 0.075, fill: "rgba(8,24,40,0.55)", stroke: "#ffd23f", "stroke-width": "2.6" }, gh); el("circle", { r: R * 0.03, fill: "#ff5a4a" }, gh);
+    }
+
+    /* the Sun and the Moon drawn on the flat map: ctx with the map's top-left corner at (ox, oy), k pixels to a unit of the 2000-unit width; a body near an edge is drawn again on the other side */
+    function flatSprites(ctx, k, ox, oy, sk, lc, illum) {
+      var s = small() ? 2.3 : 1.55;
+      function at(lon, lat, fn, half) {
+        var x = fx(lon, lc), y = fy(lat) - FRT, w = half * 2 * s * k;
+        [-FW, 0, FW].forEach(function (dx) {
+          var X = ox + (x + dx) * k; if (X + w / 2 < ox - 1 || X - w / 2 > ox + FW * k + 1) return;
+          fn(X, oy + y * k, w);
+        });
+      }
+      ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, FW * k, FMH * k); ctx.clip();
+      at(sk.moon.lon, sk.moon.lat, function (X, Y, w) {
+        var rg = ctx.createRadialGradient(X, Y, 0, X, Y, 0.4667 * w), lit = illum;
+        rg.addColorStop(0, "rgba(206,224,255," + (0.55 * lit).toFixed(3) + ")"); rg.addColorStop(0.576, "rgba(170,200,255," + (0.2 * lit).toFixed(3) + ")"); rg.addColorStop(1, "rgba(170,200,255,0)");
+        ctx.fillStyle = rg; ctx.fillRect(X - w / 2, Y - w / 2, w, w);
+        ctx.drawImage(cvMoon, X - w / 2, Y - w / 2, w, w);
+      }, MOON_HALF);
+      ctx.globalCompositeOperation = "lighter";
+      at(sk.sun.lon, sk.sun.lat, function (X, Y, w) { ctx.drawImage(cvSunR, X - w / 2, Y - w / 2, w, w); }, SUN_RAYS);
+      ctx.globalCompositeOperation = "source-over";
+      at(sk.sun.lon, sk.sun.lat, function (X, Y, w) { ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); }, SUN_HALF);
+      ctx.restore();
+    }
+
+    function flatDraw(ms, sk, z, lc, psi, illum, tl, mins, secs, force) {
+      var W = FW, MH = FMH;
+      var key = [opt.grid, small(), lc].join(",");
+      if (key !== fS.key || !fe.pin) { buildFlat(lc); fS.key = key; force = true; }
+      cur.flc = lc;
+      if (fS.mapLc !== lc) paintFlatMap(true);
+      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi + "," + lc;
+      if (skey !== fS.sKey || force) { fS.sKey = skey; drawShadeFlat(cvFShade, lc, sk.sun, sk.moon, illum, opt.twi); }
+      var dx = wrap180(sk.sun.lon - sk.moon.lon) / 360 * W, dy = (sk.moon.lat - sk.sun.lat) / 180 * MH, chi = Math.atan2(dy, dx);
+      var iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD)))), mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5);
+      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi); }
+      var sprKey = skey + "|" + mk + "|" + cvFS.width + "|" + small();
+      if (sprKey !== fS.sprKey || force) { fS.sprKey = sprKey; var c2 = cvFS.getContext("2d"); c2.clearRect(0, 0, cvFS.width, cvFS.height); flatSprites(c2, cvFS.width / W, 0, 0, sk, lc, illum); }
+      var px = fx(place.lon, lc), py = fy(place.lat), right = px > W - 360;
+      fe.pin.setAttribute("transform", "translate(" + f2(px) + " " + f2(py) + ")");
+      fe.pinTxt.setAttribute("text-anchor", right ? "end" : "start"); fe.pinTxt.setAttribute("x", right ? -22 : 22); fe.pinTxt.textContent = place.name;
+      fe.par.setAttribute("y1", f2(py)); fe.par.setAttribute("y2", f2(py)); fe.par.setAttribute("display", opt.grid ? "" : "none");
+      var tkey = sk.sun.lat.toFixed(1) + "," + sk.moon.lat.toFixed(1) + "," + opt.trk + "," + key;
+      if (tkey !== cur.ftrackKey) {
+        cur.ftrackKey = tkey;
+        [[fe.sunPath, sk.sun.lat], [fe.moonPath, sk.moon.lat]].forEach(function (p) { p[0].setAttribute("display", opt.trk ? "" : "none"); p[0].setAttribute("y1", f2(fy(p[1]))); p[0].setAttribute("y2", f2(fy(p[1]))); });
+      }
+      fe.hourMk.setAttribute("transform", "translate(" + f2(W * (24 - tl) / 24) + " 0)");
+      fe.hH.setAttribute("transform", "rotate(" + f2(tl * 15) + ")");
+      fe.hM.setAttribute("transform", "rotate(" + f2(mins * 6) + ")");
+      fe.hS.setAttribute("transform", "rotate(" + f2(secs * 6) + ")");
+      fe.hS.setAttribute("display", Math.abs(clock.speed) > 600 ? "none" : "");
+    }
+
+    /* ----- per-instant drawing ----- */
+    var cur = { lc: null, sunKey: "", moonKey: "", sp: "", phase: "", text: 0, aria: -1, pl: null, planetsAt: 0, retro: {}, evKey: "", read: {}, trackKey: "" };
+    var readNodes = { clock: q("[data-clock]"), date: q("[data-date]"), placename: q("[data-placename]"), zone: q("[data-zone]"), status: q("[data-status]"), ev: q("[data-ev]"), bar: q("[data-bar]"), barNow: q("[data-bar-now]"), nowRead: q("[data-now-read]"), play: q("[data-play]"), speed: q("[data-speed]"), when: q("[data-when]"), saveLab: q("[data-save-lab]") };
+    function setText(key, node, txt) { if (cur.read[key] !== txt) { cur.read[key] = txt; node.textContent = txt; } }
+    function setHTML(key, node, html) { if (cur.read[key] !== html) { cur.read[key] = html; node.innerHTML = html; } }
+    function setT(node, x, y, extra) { node.setAttribute("transform", "translate(" + f2(x) + " " + f2(y) + ")" + (extra || "")); }
+    function place2(elm, x, y) { elm.style.left = f2(50 + x / 10) + "%"; elm.style.top = f2(50 + y / 10) + "%"; }
+
+    function lonsAt(ms, sk) {
+      var now = performance.now();
+      if (!cur.pl || now - cur.planetsAt > 250 || Math.abs(ms - cur.pl.ms) > 3600000 * 6) {
+        var o = { ms: ms };
+        BODIES.forEach(function (k) {
+          o[k] = k === "sun" ? sk.sunLon : k === "moon" ? sk.moonLon : E.lonOf(k, ms);
+          if (k !== "sun" && k !== "moon" && k !== "node") cur.retro[k] = isFinite(o[k]) && E.speedOf(k, ms) < 0;
+        });
+        cur.pl = o; cur.planetsAt = now;
+      } else { cur.pl.sun = sk.sunLon; cur.pl.moon = sk.moonLon; }
+      return cur.pl;
+    }
+
+    function render(ms, force) {
+      var flat = flatOn;
+      if (!flat && buildLayers()) { force = true; cur.lc = null; cur.sunKey = ""; cur.moonKey = ""; cur.trackKey = ""; }
+      var sk = sky(ms), z = zoneAt(ms), lc = z.off * 15, RM = flat ? 0 : L.RM, i;
+      var psi = norm(sk.moonLon - sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
+      var tl = (((ms / 3600000 + z.off) % 24) + 24) % 24, mins = (tl % 1) * 60, secs = (mins % 1) * 60;
+      if (reduce) secs = Math.floor(secs);
+      if (flat) flatDraw(ms, sk, z, lc, psi, illum, tl, mins, secs, force);
+      else {
+      if (cur.lc !== lc) { cur.lc = lc; mapWrap.style.transform = "translate(-50%,-50%) rotate(" + f2(lc) + "deg)"; gGeo.setAttribute("transform", "rotate(" + f2(lc) + ")"); }
+
+      /* the night, only when the Sun or the Moon has moved enough to show */
+      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi;
+      if (skey !== cur.sunKey || force) { cur.sunKey = skey; drawShade(cvShade, sk.sun, sk.moon, illum, opt.twi); }
+
+      /* the Sun and the Moon over the map */
+      var sp = pol(rOf(sk.sun.lat), sk.sun.lon - lc), mp = pol(rOf(sk.moon.lat), sk.moon.lon - lc);
+      place2(sunEl, sp[0], sp[1]); place2(moonEl, mp[0], mp[1]);
+      var chi = Math.atan2(sp[1] - mp[1], sp[0] - mp[0]), iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD))));
+      var mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5);
+      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi); moonEl.style.setProperty("--lit", illum.toFixed(2)); }
+
+      /* the pin, its parallel, and the paths of the Sun and the Moon */
+      var pp = pol(rOf(place.lat), place.lon - lc);
+      setT(gPin, pp[0], pp[1]); pinTxt.textContent = place.name;
+      gParallel.setAttribute("r", f2(RM * (90 - place.lat) / COLAT)); gParallel.setAttribute("display", opt.grid && L.RM * (90 - place.lat) / COLAT <= RM ? "" : "none");
+      var tkey = sk.sun.lat.toFixed(1) + "," + sk.moon.lat.toFixed(1) + "," + opt.trk;
+      if (tkey !== cur.trackKey) {
+        cur.trackKey = tkey;
+        gSunPath.setAttribute("display", opt.trk ? "" : "none"); gMoonPath.setAttribute("display", opt.trk ? "" : "none");
+        gSunPath.setAttribute("r", f2(RM * (90 - sk.sun.lat) / COLAT)); gMoonPath.setAttribute("r", f2(RM * (90 - sk.moon.lat) / COLAT));
+      }
+
+      /* the rings */
+      if (L.ring) {
+        var H = E.houses(ms, place.lat, place.lon), mc = H.mc, rho = (place.lon - lc) - mc;
+        function at(Lg) { return norm(rho + Lg); }
+        gZod.setAttribute("transform", "rotate(" + f2(-rho) + ")");
+        for (var s = 0; s < 12; s++) { var gp = pol((L.RZ0 + L.RZ1) / 2 - 2, at(s * 30 + 15)); signEls[s].setAttribute("transform", "translate(" + f2(gp[0]) + " " + f2(gp[1]) + ") scale(0.3) translate(-50 -50)"); }
+        if (gHouse) {
+          var cusps = H.cusps, cd = "", ad = "", angIdx = { 0: "AC", 3: "IC", 6: "DC", 9: "MC" };
+          for (i = 0; i < 12; i++) {
+            var seg = "M" + P(L.RZ1, at(cusps[i])) + "L" + P(L.RH1, at(cusps[i]));
+            if (angIdx[i]) ad += seg; else cd += seg;
+            var nxt = cusps[(i + 1) % 12], mid = cusps[i] + norm(nxt - cusps[i]) / 2, np = pol((L.RZ1 + L.RH1) / 2, at(mid));
+            numEls[i].setAttribute("x", f2(np[0])); numEls[i].setAttribute("y", f2(np[1]));
+            if (angIdx[i]) { var ap = pol((L.RZ1 + L.RH1) / 2, at(cusps[i])); setT(angEls[angIdx[i]], ap[0], ap[1]); }
+          }
+          cuspPath.setAttribute("d", cd); anglePath.setAttribute("d", ad);
+          var m1 = pol(L.RB0 - 2, place.lon - lc), m2 = pol(L.RB0 - 2, place.lon - lc + 180);
+          mcLine.setAttribute("x2", f2(m1[0])); mcLine.setAttribute("y2", f2(m1[1])); icLine.setAttribute("x2", f2(m2[0])); icLine.setAttribute("y2", f2(m2[1]));
+        }
+        if (gPl) {
+          var lons = lonsAt(ms, sk), items = [];
+          BODIES.forEach(function (k) { var ok = isFinite(lons[k]); plEls[k].g.setAttribute("display", ok ? "" : "none"); if (ok) items.push({ key: k, lon: lons[k], ang: at(lons[k]), w: 33 }); });
+          W.spread(items);
+          items.forEach(function (it) {
+            var e = plEls[it.key], b = pol(L.RP, it.ang), tr = at(it.lon), rEnd = L.RH1 || L.RZ1;
+            e.bead.setAttribute("transform", "translate(" + f2(b[0]) + " " + f2(b[1]) + ")");
+            e.lead.setAttribute("d", "M" + P(L.RP - L.RPB, it.ang) + "L" + P(rEnd + 8, tr) + "L" + P(rEnd, tr));
+            e.retro.setAttribute("display", cur.retro[it.key] === true ? "" : "none");
+            e.title.textContent = NAMES[it.key] + " " + signText(it.lon) + (cur.retro[it.key] ? ", retrograde" : "");
+          });
+        }
+      }
+
+      /* the hands: the clock time of the zone */
+      hHour.setAttribute("transform", "rotate(" + f2(tl * 15) + ")");
+      hMin.setAttribute("transform", "rotate(" + f2(mins * 6) + ")");
+      hSec.setAttribute("transform", "rotate(" + f2(secs * 6) + ")");
+      hSec.setAttribute("display", Math.abs(clock.speed) > 600 ? "none" : "");
+      }
+
+      /* the words */
+      var lh = Math.floor(tl), lm = Math.floor(mins), ls = Math.floor(secs), loc = new Date(ms + z.off * 3600000);
+      readNodes.clock.innerHTML = two(lh) + ":" + two(lm) + '<span class="sc-sec">:' + two(ls) + "</span>";
+      if (cur.read.clockT !== lh + ":" + lm + ":" + ls) cur.read.clockT = lh + ":" + lm + ":" + ls;
+      setText("date", readNodes.date, DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + " " + loc.getUTCFullYear());
+      setText("placename", readNodes.placename, place.name);
+      setText("zone", readNodes.zone, z.label);
+      var live = clock.isLive(), spd = Math.abs(clock.speed), spLab = "";
+      for (i = 0; i < SPEEDS.length; i++) if (SPEEDS[i][0] === spd) spLab = SPEEDS[i][1];
+      setText("status", readNodes.status, live ? "Live: the sky right now" : (clock.playing ? "Simulated: " + (spLab || "×" + spd) + (clock.speed < 0 ? ", backwards" : "") : "Simulated: paused"));
+      readNodes.status.classList.toggle("is-sim", !live);
+      setHTML("play", readNodes.play, clock.playing ? IC.pause : IC.play);
+      readNodes.play.setAttribute("aria-label", clock.playing ? "Pause" : "Play");
+      setText("speed", readNodes.speed, spLab || "×" + spd);
+      if (document.activeElement !== readNodes.when && performance.now() - cur.text > 400) { var wl = new Date(ms + z.off * 3600000).toISOString().slice(0, 16); if (readNodes.when.value !== wl) readNodes.when.value = wl; }
+
+      if (performance.now() - cur.text > 250 || force) {
+        cur.text = performance.now();
+        var ev = events(ms), ob = altAz(place.lat, place.lon, sk.sun), mo = altAz(place.lat, place.lon, sk.moon), st = ev.st;
+        function row(k, label, t, extra) {
+          var cls = t === null ? "is-none" : t < ms ? "is-past" : "";
+          return '<div class="sc-evr ' + cls + '" data-k="' + k + '"><dt>' + label + "</dt><dd>" + (t === null ? "&ndash;" : hm(t, offAt(t))) + (extra || "") + "</dd></div>";
+        }
+        var evh = "", nextK = null, bestT = 1e20;
+        [["dawn", st.dawn], ["rise", st.rise], ["noon", st.noon], ["set", st.set], ["dusk", st.dusk]].forEach(function (p) { if (p[1] !== null && p[1] >= ms && p[1] < bestT) { bestT = p[1]; nextK = p[0]; } });
+        evh += row("dawn", "Dawn", st.dawn) + row("rise", "Sunrise", st.rise) + row("noon", "True noon", st.noon, st.noonAlt !== null ? ' <span class="sc-sm">' + (st.noonAlt >= 0 ? Math.round(st.noonAlt) + "° high" : Math.round(-st.noonAlt) + "° below the horizon") + "</span>" : "") + row("set", "Sunset", st.set) + row("dusk", "Dusk", st.dusk);
+        var dlTxt = ev.polar === "day" ? "24:00 (the Sun does not set)" : ev.polar === "night" ? "0:00 (the Sun does not rise)" : dur(ev.dl);
+        evh += '<div class="sc-evr sc-dl"><dt>Daylight hours</dt><dd>' + dlTxt + (ev.dlDelta !== null && Math.abs(ev.dlDelta) >= 30000 ? ' <span class="sc-sm">' + (ev.dlDelta > 0 ? "+" : "&minus;") + Math.round(Math.abs(ev.dlDelta) / 60000 * 10) / 10 + " min on yesterday</span>" : "") + "</dd></div>";
+        setHTML("ev", readNodes.ev, evh);
+        var nxEl = readNodes.ev.querySelector('[data-k="' + nextK + '"]'); readNodes.ev.querySelectorAll(".is-next").forEach(function (x) { x.classList.remove("is-next"); }); if (nxEl) nxEl.classList.add("is-next");
+        /* the daylight bar: night, twilight, day, twilight, night over the local day, with a mark for now */
+        var span = ev.end - ev.start, fr = function (t) { return Math.max(0, Math.min(100, (t - ev.start) / span * 100)); };
+        var NIGHT = "#0b1a2c", TW = "#355a86", DAY = "#f0b94a", g2 = [];
+        if (ev.polar === "day") g2 = [DAY + " 0%", DAY + " 100%"];
+        else if (ev.polar === "night") g2 = [NIGHT + " 0%", NIGHT + " 100%"];
+        else {
+          var dn = st.dawn !== null ? fr(st.dawn) : (st.rise !== null ? fr(st.rise) : 0), sr = st.rise !== null ? fr(st.rise) : dn, ss = st.set !== null ? fr(st.set) : 100, du = st.dusk !== null ? fr(st.dusk) : ss;
+          g2 = [NIGHT + " 0%", NIGHT + " " + f2(dn) + "%", TW + " " + f2((dn + sr) / 2) + "%", DAY + " " + f2(sr) + "%", DAY + " " + f2(ss) + "%", TW + " " + f2((ss + du) / 2) + "%", NIGHT + " " + f2(du) + "%", NIGHT + " 100%"];
+        }
+        readNodes.bar.style.background = "linear-gradient(90deg," + g2.join(",") + ")";
+        readNodes.barNow.style.left = f2(fr(ms)) + "%";
+        var phase = E.PHASES[(psi < 1.5 || psi > 358.5) ? 0 : Math.floor(((psi + 22.5) % 360) / 45)];
+        function above(a) { return a.alt > -0.833 ? Math.round(a.alt) + "° high, " + COMPASS[Math.round(a.az / 22.5) % 16] : Math.abs(Math.round(a.alt)) + "° below the horizon"; }
+        var nowh = '<p class="sc-line"><b>Sun</b> over ' + latText(sk.sun.lat) + " " + lonText(sk.sun.lon) + " &middot; at the pin " + above(ob) + "</p>" +
+          '<p class="sc-line"><b>Moon</b> ' + phase + ", " + Math.round(illum * 100) + "% lit &middot; over " + latText(sk.moon.lat) + " " + lonText(sk.moon.lon) + " &middot; at the pin " + above(mo) + "</p>" +
+          '<p class="sc-line sc-moonev"><b>Moonrise</b> ' + (ev.moonrise !== null ? hm(ev.moonrise, offAt(ev.moonrise)) : "&ndash;") + " &middot; <b>Moonset</b> " + (ev.moonset !== null ? hm(ev.moonset, offAt(ev.moonset)) : "&ndash;") + "</p>" +
+          '<p class="sc-line sc-signs">Sun in ' + signText(sk.sunLon) + " &middot; Moon in " + signText(sk.moonLon) + "</p>";
+        setHTML("nowread", readNodes.nowRead, nowh);
+      }
+      var minute = Math.floor(ms / 60000);
+      if (minute !== cur.aria) {
+        cur.aria = minute;
+        var lab = "Sun and Moon clock. " + DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + ", " + lh + ":" + two(lm) + " in " + place.name + ". The Sun is over " + latText(sk.sun.lat) + " " + lonText(sk.sun.lon) + ", the Moon over " + latText(sk.moon.lat) + " " + lonText(sk.moon.lon) + ".";
+        stage.setAttribute("aria-label", lab); flatEl.setAttribute("aria-label", lab);
+      }
+      last.ms = ms; last.sk = sk;
+    }
+    var last = { ms: -1, sk: null };
+
+    /* ----- controls ----- */
+    function speedIndex() { for (var i = 0; i < SPEEDS.length; i++) if (SPEEDS[i][0] === Math.abs(clock.speed)) return i; return 0; }
+    function setSpeedIdx(i) { i = Math.max(0, Math.min(maxSpeed, i)); clock.setSpeed((clock.speed < 0 ? -1 : 1) * SPEEDS[i][0]); }
+    q("[data-play]").addEventListener("click", function () { if (clock.playing) clock.pause(); else clock.play(); });
+    q("[data-live]").addEventListener("click", function () { clock.live(); });
+    q("[data-slow]").addEventListener("click", function () { setSpeedIdx(speedIndex() - 1); });
+    q("[data-fast]").addEventListener("click", function () { setSpeedIdx(speedIndex() + 1); if (!clock.playing) clock.play(); });
+    host.querySelectorAll("[data-step]").forEach(function (b) { b.addEventListener("click", function () { clock.set(clock.now() + parseInt(b.getAttribute("data-step"), 10)); }); });
+    function go() {
+      var v = readNodes.when.value; if (!v) return;
+      var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v); if (!m) return;
+      var z = zoneAt(clock.now()), t;
+      if (z.tz && z.tz !== "UTC") { try { t = Astro.localToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], z.tz).ms; } catch (e) { t = NaN; } }
+      if (!isFinite(t)) t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - z.off * 3600000;
+      if (isFinite(t)) clock.set(t);
+    }
+    q("[data-go]").addEventListener("click", go);
+    readNodes.when.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    readNodes.when.addEventListener("change", go);
+    q("[data-event]").addEventListener("change", function (e) {
+      var sel = e.target, v = sel.value, now = clock.now(), t = null, d0 = new Date(now), ob;
+      try {
+        if (v === "full") { var r1 = A.SearchMoonPhase(180, d0, 40); t = r1 && r1.date.getTime(); }
+        else if (v === "new") { var r2 = A.SearchMoonPhase(0, d0, 40); t = r2 && r2.date.getTime(); }
+        else if (v === "season") {
+          var y = d0.getUTCFullYear(), c = [];
+          [y, y + 1].forEach(function (yy) { var ss = A.Seasons(yy); [ss.mar_equinox, ss.jun_solstice, ss.sep_equinox, ss.dec_solstice].forEach(function (x) { c.push(x.date.getTime()); }); });
+          c = c.filter(function (x) { return x > now + 1000; }).sort(function (a, b) { return a - b; }); t = c[0];
+        } else if (v === "rise" || v === "set") { ob = new A.Observer(place.lat, place.lon, 0); var r3 = A.SearchRiseSet(A.Body.Sun, ob, v === "rise" ? +1 : -1, d0, 2); t = r3 && r3.date.getTime(); }
+      } catch (err) { t = null; }
+      sel.value = "";
+      if (t) clock.set(t);
+    });
+
+    /* the pin */
+    var placeSel = q("[data-place]");
+    function syncPlaceSelect() {
+      var v = "__pin";
+      if (place.tz && TZP[place.tz] && TZP[place.tz][0] + ", " + TZP[place.tz][1] === place.name) v = place.tz;
+      Object.keys(EXTRA).forEach(function (k) { if (EXTRA[k][0] + ", " + EXTRA[k][1] === place.name) v = k; });
+      placeSel.value = v;
+    }
+    function setPlace(p) { place = p; store("tc_astro_place", JSON.stringify(p)); syncPlaceSelect(); evCache = null; cur.lc = null; clock.kick(); }
+    function nearestZone(lat, lon) {                           // the time zone of the nearest known city, if one is within 1500 km
+      var best = null, bd = 1e9;
+      Object.keys(TZP).forEach(function (k) {
+        var t = TZP[k], dl = (t[4] - lon) * RAD, la1 = lat * RAD, la2 = t[3] * RAD;
+        var c = Math.acos(Math.max(-1, Math.min(1, Math.sin(la1) * Math.sin(la2) + Math.cos(la1) * Math.cos(la2) * Math.cos(dl)))) * 6371;
+        if (c < bd) { bd = c; best = k; }
+      });
+      return bd < 1500 ? best : "";
+    }
+    syncPlaceSelect();
+    placeSel.addEventListener("change", function () {
+      var v = placeSel.value; if (v === "__pin") return;
+      var x = EXTRA[v];
+      if (x) { setPlace({ name: x[0] + ", " + x[1], lat: x[2], lon: x[3], tz: x[4] }); return; }
+      var t = TZP[v]; if (t) setPlace({ name: t[0] + ", " + t[1], lat: t[3], lon: t[4], tz: v });
+    });
+    q("[data-here]").addEventListener("click", function () {
+      if (!navigator.geolocation) return;
+      var tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* ignore */ }
+      navigator.geolocation.getCurrentPosition(function (pos) { setPlace({ name: "Your location", lat: pos.coords.latitude, lon: pos.coords.longitude, tz: tz }); }, function () { /* declined */ }, { timeout: 8000 });
+    });
+    stage.addEventListener("click", function (ev) {
+      var r = stage.getBoundingClientRect(), k = 1000 / r.width, x = (ev.clientX - r.left - r.width / 2) * k, y = (ev.clientY - r.top - r.height / 2) * k, d = Math.sqrt(x * x + y * y);
+      if (d > L.RM) return;
+      var lat = 90 - COLAT * d / L.RM, lon = wrap180(Math.atan2(x, y) * DEG + cur.lc);
+      setPlace({ name: latText(lat) + " " + lonText(lon), lat: Math.max(-89.5, Math.min(89.5, lat)), lon: lon, tz: nearestZone(lat, lon) });
+    });
+
+    flatEl.addEventListener("click", function (ev) {
+      var r = flatEl.getBoundingClientRect(), k = FW / r.width, x = (ev.clientX - r.left) * k, y = (ev.clientY - r.top) * k;
+      if (y < FRT || y > FRT + FMH) return;
+      var lat = 90 - (y - FRT) / FMH * 180, lon = wrap180((cur.flc || 0) - 180 + x / FW * 360);
+      setPlace({ name: latText(lat) + " " + lonText(lon), lat: Math.max(-89.5, Math.min(89.5, lat)), lon: lon, tz: nearestZone(lat, lon) });
+    });
+    function setView(v) {
+      flatOn = v === "flat"; store("tc_sc_view", flatOn ? "flat" : "round");
+      host.classList.toggle("is-flat", flatOn);
+      host.querySelectorAll("[data-view]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-view") === (flatOn ? "flat" : "round") ? "true" : "false"); });
+      cur.moonKey = ""; cur.sunKey = ""; cur.lc = null; fS.key = ""; fS.sKey = ""; fS.sprKey = ""; staticKey = "";
+      if (flatOn) flatResize(); else { buildLayers(); paintMap(false); }
+      clock.kick();
+    }
+    host.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { var v = b.getAttribute("data-view"); if ((v === "flat") !== flatOn) setView(v); }); });
+
+    /* the ticks */
+    function applyOpts() {
+      host.querySelectorAll("[data-opt]").forEach(function (cb) { cb.checked = !!opt[cb.getAttribute("data-opt")]; });
+      var zon = !!opt.zod; host.querySelectorAll(".sc-sub input").forEach(function (cb) { cb.disabled = !zon; cb.parentNode.classList.toggle("is-off", !zon); });
+    }
+    function ensureWheel() {
+      if (window.TCWheel) { W = window.TCWheel; return Promise.resolve(); }
+      if (wheelLoading) return wheelLoading;
+      wheelLoading = new Promise(function (res) {
+        var s = document.createElement("script"); s.src = (window.TC && window.TC.ROOT ? window.TC.ROOT : "") + "js/chartwheel.js";
+        s.onload = function () { W = window.TCWheel || null; res(); }; s.onerror = function () { res(); }; document.head.appendChild(s);
+      });
+      return wheelLoading;
+    }
+    host.querySelectorAll("[data-opt]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        var k = cb.getAttribute("data-opt"); opt[k] = cb.checked; store("tc_sc_" + k, cb.checked ? "1" : "0");
+        applyOpts();
+        var go2 = function () { staticKey = ""; cur.lc = null; cur.sunKey = ""; clock.kick(); };
+        if (k === "zod" && opt.zod && !W) ensureWheel().then(go2); else go2();
+      });
+    });
+    applyOpts();
+
+    /* ----- Save as a picture: the date and time, the clock as it stands, and the pin ----- */
+    var saveBusy = false;
+    function setSave(t) { readNodes.saveLab.textContent = t; }
+    function svgImage(svgEl, w, h) {
+      var clone = svgEl.cloneNode(true);
+      clone.setAttribute("xmlns", NS); clone.setAttribute("width", w); clone.setAttribute("height", h || w); clone.removeAttribute("class"); clone.removeAttribute("aria-hidden"); clone.removeAttribute("focusable");
+      clone.setAttribute("style", "overflow:visible");
+      return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone)); });
+    }
+    function savePng() {
+      if (saveBusy) return;
+      saveBusy = true; setSave("Preparing…");
+      var ms = last.ms >= 0 ? last.ms : clock.now(), z = zoneAt(ms), S = 1500, PX = 70, Wd = S + 2 * PX, TOP = 110, BH = flatOn ? Math.round(S * FH / FW) : S, Ht = TOP + 150 + BH + 110;
+      var loc = new Date(ms + z.off * 3600000), tl = (((ms / 3600000 + z.off) % 24) + 24) % 24;
+      var cv = document.createElement("canvas"); cv.width = Wd; cv.height = Ht;
+      var ctx = cv.getContext("2d"), cx = PX + S / 2, cy = TOP + 150 + S / 2, k = S / 1000;
+      ctx.fillStyle = "#061424"; ctx.fillRect(0, 0, Wd, Ht);
+      ctx.strokeStyle = "rgba(201,165,90,0.55)"; ctx.lineWidth = 2; ctx.strokeRect(22, 22, Wd - 44, Ht - 44);
+      ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#efe4c6"; ctx.font = "600 60px " + SERIF; ctx.fillText(DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + " " + loc.getUTCFullYear(), Wd / 2, TOP);
+      ctx.fillStyle = "#ffa31a"; ctx.font = "400 40px " + SANS; ctx.fillText(Math.floor(tl) + ":" + two(Math.floor((tl % 1) * 60)) + "   " + z.label, Wd / 2, TOP + 62);
+      var body;
+      if (!flatOn) {
+        var plate = ctx.createRadialGradient(cx, cy, 0, cx, cy, S / 2); plate.addColorStop(0, "#0d2a4a"); plate.addColorStop(1, "#061424");
+        ctx.fillStyle = plate; ctx.beginPath(); ctx.arc(cx, cy, S / 2, 0, 6.2832); ctx.fill();
+        var mpx = L.RM * 2 * k;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(cur.lc * RAD); ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+        ctx.beginPath(); ctx.arc(0, 0, mpx / 2, 0, 6.2832); ctx.clip();
+        ctx.drawImage(cvMap, -mpx / 2, -mpx / 2, mpx, mpx); ctx.drawImage(cvShade, -mpx / 2, -mpx / 2, mpx, mpx); ctx.restore();
+        var sprite = function (elm, canv, wUnits) {
+          var left = parseFloat(elm.style.left), top = parseFloat(elm.style.top), px2 = cx + (left - 50) / 100 * S, py2 = cy + (top - 50) / 100 * S, w = wUnits * k;
+          ctx.drawImage(canv, px2 - w / 2, py2 - w / 2, w, w);
+        };
+        body = Promise.all([svgImage(under, S), svgImage(over, S)]).then(function (im) {
+          ctx.drawImage(im[0], PX, TOP + 150, S, S);
+          sprite(moonEl, cvMoon, MOON_HALF * 2);
+          ctx.save(); ctx.globalCompositeOperation = "lighter"; sprite(sunEl, cvSunR, SUN_RAYS * 2); ctx.restore(); sprite(sunEl, cvSunD, SUN_HALF * 2);
+          ctx.drawImage(im[1], PX, TOP + 150, S, S);
+        });
+      } else {
+        var y0 = TOP + 150, kf = S / FW, my = y0 + FRT * kf, psi = norm(last.sk.moonLon - last.sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
+        ctx.fillStyle = "#061424"; ctx.fillRect(PX, y0, S, BH);
+        ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(cvFMap, PX, my, S, FMH * kf); ctx.drawImage(cvFShade, PX, my, S, FMH * kf);
+        body = Promise.all([svgImage(fUnder, S, BH), svgImage(fOver, S, BH)]).then(function (im) {
+          ctx.drawImage(im[0], PX, y0, S, BH);
+          flatSprites(ctx, kf, PX, my, last.sk, cur.flc || 0, illum);
+          ctx.drawImage(im[1], PX, y0, S, BH);
+        });
+      }
+      body.then(function () {
+        ctx.textAlign = "center"; ctx.fillStyle = "#9aa9ba"; ctx.font = "400 26px " + SANS; ctx.fillText("©TwelveCubed · Sun and Moon clock · pin: " + place.name, Wd / 2, Ht - 56);
+        var u = new Date(ms), name = "twelvecubed-sun-moon-clock-" + u.getUTCFullYear() + "-" + two(u.getUTCMonth() + 1) + "-" + two(u.getUTCDate()) + "-" + two(u.getUTCHours()) + two(u.getUTCMinutes()) + "utc.png";
+        cv.toBlob(function (b) {
+          if (b) { var a = document.createElement("a"), url = URL.createObjectURL(b); a.href = url; a.download = name; a.style.display = "none"; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000); setSave("Saved"); }
+          else setSave("Could not save");
+          saveBusy = false; setTimeout(function () { setSave("Save as a picture"); }, 2200);
+        }, "image/png");
+      }).catch(function () { saveBusy = false; setSave("Could not save"); setTimeout(function () { setSave("Save as a picture"); }, 2500); });
+    }
+    q("[data-save]").addEventListener("click", savePng);
+
+    /* ----- the loop: only while the clock is on screen, and not faster than the picture changes ----- */
+    var visible = true, lastDraw = 0, vS = true, vF = true;
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.target === stage) vS = e.isIntersecting; else vF = e.isIntersecting; }); visible = vS || vF; if (visible) clock.kick(); }, { rootMargin: "200px" });
+      io.observe(stage); io.observe(flatEl);
+    }
+    clock.subs.push(function (ms, force) {
+      if (!visible && !force) return;
+      var now = performance.now(), sp = Math.abs(clock.speed);
+      var gap = !clock.playing ? 0 : sp === 1 ? (reduce ? 900 : 40) : sp <= 60 ? 40 : 30;
+      if (!force && now - lastDraw < gap) return;
+      lastDraw = now;
+      render(ms, !!force);
+    });
+
+    var boot = function () { buildLayers(); paintMap(true); if (flatOn) flatResize(); clock.kick(); };
+    (opt.zod && !W ? ensureWheel() : Promise.resolve()).then(function () { boot(); loadTexture(); });
+    host.TCSunclock = { clock: clock, state: function () { return { place: place, opt: opt, layout: L, last: last }; }, setPlace: setPlace };
+  }
+
+  window.TCSunclock = { mount: mount };
+})();

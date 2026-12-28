@@ -35,3 +35,42 @@
     io.observe(sec);
   } else start();
 })();
+
+/* The Sun and Moon clock: loaded as it comes near the screen (js/sunclock.js, the sky engine, the painted Earth). */
+(function () {
+  "use strict";
+  var sec = document.getElementById("sunclock"), TC = window.TC;
+  if (!sec) return;
+  var app = sec.querySelector("[data-sc-app]"), started = false, root = TC && TC.ROOT ? TC.ROOT : "";
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = root + src; s.onload = function () { resolve(); }; s.onerror = function () { reject(new Error("could not load " + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function start() {
+    if (started) return;
+    started = true;
+    var seq = [];
+    if (!window.Astronomy) seq.push("vendor/astronomy.browser.min.js");
+    if (!window.TCAstro) seq.push("js/astro.js");
+    if (!window.TC_CHIRON) seq.push("js/chiron.js");
+    if (!window.TCEphem) seq.push("js/ephem.js");
+    if (!window.TC_TZPLACE) seq.push("data/tzplace.js");
+    if (!window.TCSunclock) seq.push("js/sunclock.js");
+    seq.reduce(function (p, src) { return p.then(function () { return loadScript(src); }); }, Promise.resolve()).then(function () {
+      app.innerHTML = "";
+      window.TCSunclock.mount(app);
+    }).catch(function () {
+      started = false;
+      app.innerHTML = '<p class="sc-wait">The Sun and Moon clock could not be loaded. Reload the page to try again.</p>';
+    });
+  }
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); start(); }
+    }, { rootMargin: "600px 0px" });
+    io.observe(sec);
+  } else start();
+})();
