@@ -64,32 +64,8 @@
   function fbm2(x, y, s, o) { var t = 0, a = 0.5, f = 1, i; for (i = 0; i < o; i++) { t += a * vn2(x * f, y * f, s + i * 17); f *= 2.03; a *= 0.5; } return t; }
   function rnd(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
-  /* ================================================================= the Sun: a smooth ball, a bloom, and a soft corona of streamers */
-  var SUN_DISC = 40, SUN_HALF = 96, SUN_RAYS = 170;           // units on the 1000-unit stage: disc radius, half-size of the disc sprite, half-size of the rays sprite
-  function paintSunRays(cv) {
-    var n = cv.width, c = n / 2, ctx = cv.getContext("2d"), R = c, r0 = SUN_DISC / SUN_RAYS, rr = rnd(77), k;
-    ctx.clearRect(0, 0, n, n);
-    var g = ctx.createRadialGradient(c, c, 0, c, c, R);                // a wide, bright bloom: white-hot near the disc, gold, then amber
-    g.addColorStop(0, "rgba(255,238,170,1)"); g.addColorStop(r0, "rgba(255,206,90,0.95)"); g.addColorStop(r0 * 1.25, "rgba(255,168,40,0.6)"); g.addColorStop(r0 * 1.7, "rgba(255,130,10,0.34)");
-    g.addColorStop(0.55, "rgba(255,126,18,0.15)"); g.addColorStop(0.8, "rgba(255,110,0,0.045)"); g.addColorStop(1, "rgba(255,110,0,0)");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, n, n);
-    ctx.globalCompositeOperation = "lighter";
-    for (k = 0; k < 64; k++) {                                 // the streamers of the corona, softer and fewer
-      var ang = rr() * 6.2832, len = R * (0.4 + 0.58 * Math.pow(rr(), 1.6)), w = R * (0.005 + 0.013 * rr()), a = 0.07 + 0.17 * rr(), s0 = R * r0 * 0.92;
-      var ux = Math.cos(ang), uy = Math.sin(ang), gx = ctx.createLinearGradient(c + ux * s0, c + uy * s0, c + ux * len, c + uy * len);
-      gx.addColorStop(0, "rgba(255,236,170," + a.toFixed(3) + ")"); gx.addColorStop(1, "rgba(255,170,60,0)");
-      ctx.fillStyle = gx; ctx.beginPath();
-      ctx.moveTo(c + ux * s0 - uy * w, c + uy * s0 + ux * w); ctx.lineTo(c + ux * len, c + uy * len); ctx.lineTo(c + ux * s0 + uy * w, c + uy * s0 - ux * w); ctx.closePath(); ctx.fill();
-    }
-    for (k = 0; k < 8; k++) {                                 // the four long spikes of a bright light, and four short ones between
-      var an = k * Math.PI / 4 + 0.19, long = k % 2 === 0, L2 = R * (long ? 1 : 0.62), w2 = R * (long ? 0.02 : 0.013), ux2 = Math.cos(an), uy2 = Math.sin(an), s1 = R * r0 * 0.7;
-      var g2 = ctx.createLinearGradient(c + ux2 * s1, c + uy2 * s1, c + ux2 * L2, c + uy2 * L2);
-      g2.addColorStop(0, "rgba(255,246,205," + (long ? 0.7 : 0.45) + ")"); g2.addColorStop(1, "rgba(255,190,80,0)");
-      ctx.fillStyle = g2; ctx.beginPath();
-      ctx.moveTo(c + ux2 * s1 - uy2 * w2, c + uy2 * s1 + ux2 * w2); ctx.lineTo(c + ux2 * L2, c + uy2 * L2); ctx.lineTo(c + ux2 * s1 + uy2 * w2, c + uy2 * s1 - ux2 * w2); ctx.closePath(); ctx.fill();
-    }
-    ctx.globalCompositeOperation = "source-over";
-  }
+  /* ================================================================= the Sun: a smooth ball with a soft glow at its edge (no rays, no spikes) */
+  var SUN_DISC = 40, SUN_HALF = 96;                           // units on the 1000-unit stage: disc radius, half-size of the disc sprite
   function paintSunDisc(cv) {
     var n = cv.width, c = n / 2, Rd = c * SUN_DISC / SUN_HALF, ctx = cv.getContext("2d"), img = ctx.createImageData(n, n), d = img.data, x, y;
     for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
@@ -352,7 +328,7 @@
       '<div class="sc-map" data-mapwrap><canvas data-map aria-hidden="true"></canvas><canvas data-shade width="' + NB + '" height="' + NB + '" aria-hidden="true"></canvas></div>' +
       '<svg class="sc-under" data-under viewBox="-500 -500 1000 1000" aria-hidden="true" focusable="false"></svg>' +
       '<div class="sc-moon" data-moon aria-hidden="true"><canvas width="' + MOON_PX + '" height="' + MOON_PX + '"></canvas></div>' +
-      '<div class="sc-sun" data-sun aria-hidden="true"><canvas class="sr" width="560" height="560"></canvas><canvas class="sd" width="384" height="384"></canvas></div>' +
+      '<div class="sc-sun" data-sun aria-hidden="true"><canvas class="sd" width="384" height="384"></canvas></div>' +
       '<svg class="sc-over" data-over viewBox="-500 -500 1000 1000" aria-hidden="true" focusable="false"></svg>' +
       '</div>' +
       '<div class="sc-flat" data-flat role="img" aria-label="Sun and Moon on a flat map" title="Tap the map to move the pin">' +
@@ -405,8 +381,8 @@
     var flatEl = q("[data-flat]"), cvFMap = q("[data-fmap]"), cvFShade = q("[data-fshade]"), fUnder = q("[data-funder]"), cvFS = q("[data-fspr]"), fOver = q("[data-fover]");
     var ovalEl = q("[data-oval]"), cvOMap = q("[data-omap]"), cvOShade = q("[data-oshade]"), oUnder = q("[data-ounder]"), cvOS = q("[data-ospr]"), oOver = q("[data-oover]");
     host.classList.toggle("is-flat", flatOn || ovalOn); host.classList.toggle("is-oval", ovalOn);
-    var cvMoon = moonEl.querySelector("canvas"), cvSunR = sunEl.querySelector(".sr"), cvSunD = sunEl.querySelector(".sd");
-    paintSunRays(cvSunR); paintSunDisc(cvSunD); paintMoon(cvMoon, 90, 0);
+    var cvMoon = moonEl.querySelector("canvas"), cvSunD = sunEl.querySelector(".sd");
+    paintSunDisc(cvSunD); paintMoon(cvMoon, 90, 0);
 
     /* ----- the layers drawn by script ----- */
     var L = null, W = window.TCWheel || null, wheelLoading = null;
@@ -769,9 +745,6 @@
         ctx.fillStyle = rg; ctx.fillRect(X - w / 2, Y - w / 2, w, w);
         ctx.drawImage(cvMoon, X - w / 2, Y - w / 2, w, w);
       }, MOON_HALF);
-      ctx.globalCompositeOperation = "lighter";
-      at(sk.sun.lon, sk.sun.lat, function (X, Y, w) { ctx.drawImage(cvSunR, X - w / 2, Y - w / 2, w, w); }, SUN_RAYS);
-      ctx.globalCompositeOperation = "source-over";
       at(sk.sun.lon, sk.sun.lat, function (X, Y, w) { ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); }, SUN_HALF);
       ctx.restore();
     }
@@ -926,9 +899,6 @@
         ctx.fillStyle = rg; ctx.fillRect(X - w / 2, Y - w / 2, w, w);
         ctx.drawImage(cvMoon, X - w / 2, Y - w / 2, w, w);
       }, MOON_HALF);
-      ctx.globalCompositeOperation = "lighter";
-      at(sk.sun.lat, sk.sun.lon, function (X, Y, w) { ctx.drawImage(cvSunR, X - w / 2, Y - w / 2, w, w); }, SUN_RAYS);
-      ctx.globalCompositeOperation = "source-over";
       at(sk.sun.lat, sk.sun.lon, function (X, Y, w) { ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); }, SUN_HALF);
       ctx.restore();
     }
@@ -1245,20 +1215,103 @@
       clone.setAttribute("style", "overflow:visible");
       return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone)); });
     }
+    /* the picture's own dress: a night sky in the site's indigo with a few stars, a gold frame, and round the clock a strong yellow outline with a finely graduated scale */
+    var YEL = "#ffd21f";
+    function paintBackdrop(ctx, Wd, Ht, cx, cy, R) {
+      var g = ctx.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, "#0c1a74"); g.addColorStop(0.5, "#08104a"); g.addColorStop(1, "#040835");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, Wd, Ht);
+      var gl = ctx.createRadialGradient(cx, cy, R * 0.25, cx, cy, R * 1.7); gl.addColorStop(0, "rgba(74,104,236,0.46)"); gl.addColorStop(0.55, "rgba(44,64,180,0.17)"); gl.addColorStop(1, "rgba(8,16,74,0)");
+      ctx.fillStyle = gl; ctx.fillRect(0, 0, Wd, Ht);
+      var rr = rnd(2029), i, tints = ["255,255,255", "205,222,255", "255,236,190"];
+      for (i = 0; i < 380; i++) {
+        var x = rr() * Wd, y = rr() * Ht, r = 0.5 + 1.7 * Math.pow(rr(), 3), al = 0.22 + 0.68 * rr(), tt = tints[Math.floor(rr() * 3)];
+        ctx.fillStyle = "rgba(" + tt + "," + al.toFixed(2) + ")"; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+      }
+      for (i = 0; i < 9; i++) {                                   // a few bright ones with four points
+        var bx = 70 + rr() * (Wd - 140), by = 70 + rr() * (Ht - 140), bl = 9 + 11 * rr();
+        var bg = ctx.createRadialGradient(bx, by, 0, bx, by, bl); bg.addColorStop(0, "rgba(255,246,214,0.95)"); bg.addColorStop(1, "rgba(255,246,214,0)");
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, bl, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = "rgba(255,246,214,0.55)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bx - bl * 1.8, by); ctx.lineTo(bx + bl * 1.8, by); ctx.moveTo(bx, by - bl * 1.8); ctx.lineTo(bx, by + bl * 1.8); ctx.stroke();
+      }
+      var vg = ctx.createRadialGradient(Wd / 2, Ht / 2, Math.min(Wd, Ht) * 0.45, Wd / 2, Ht / 2, Math.max(Wd, Ht) * 0.78); vg.addColorStop(0, "rgba(0,0,16,0)"); vg.addColorStop(1, "rgba(0,0,16,0.5)");
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, Wd, Ht);
+      ctx.strokeStyle = "rgba(240,208,137,0.92)"; ctx.lineWidth = 3; ctx.strokeRect(20, 20, Wd - 40, Ht - 40);
+      ctx.strokeStyle = "rgba(240,208,137,0.42)"; ctx.lineWidth = 1.2; ctx.strokeRect(32, 32, Wd - 64, Ht - 64);
+      ctx.fillStyle = "rgba(240,208,137,0.95)";
+      [[20, 20], [Wd - 20, 20], [20, Ht - 20], [Wd - 20, Ht - 20]].forEach(function (c) { ctx.beginPath(); ctx.moveTo(c[0], c[1] - 11); ctx.lineTo(c[0] + 11, c[1]); ctx.lineTo(c[0], c[1] + 11); ctx.lineTo(c[0] - 11, c[1]); ctx.closePath(); ctx.fill(); });
+    }
+    function scaleClasses() {                                    // the five lengths of a ruler: the long ones, the half, the tens, the fives, the single marks
+      return [{ len: 30, w: 3.4, a: 1 }, { len: 22, w: 2.6, a: 1 }, { len: 16, w: 1.9, a: 0.95 }, { len: 11, w: 1.5, a: 0.85 }, { len: 6, w: 1.1, a: 0.72 }].map(function (c) { c.p = new Path2D(); return c; });
+    }
+    function strokeScale(ctx, cls) {
+      ctx.save(); ctx.lineCap = "butt";
+      cls.forEach(function (c) { ctx.strokeStyle = "rgba(255,214,40," + c.a + ")"; ctx.lineWidth = c.w; ctx.stroke(c.p); });
+      ctx.restore();
+    }
+    function yellowOutline(ctx, path, lw) {                      // the strong yellow line, with a soft glow
+      ctx.save(); ctx.lineJoin = "round"; ctx.strokeStyle = YEL; ctx.lineWidth = lw;
+      ctx.shadowColor = "rgba(255,205,0,0.75)"; ctx.shadowBlur = 26; ctx.stroke(path); ctx.shadowBlur = 0; ctx.stroke(path); ctx.restore();
+    }
+    function bezelRound(ctx, cx, cy, R) {                        // one mark for every minute of the 24-hour dial (1440), the hours longest
+      var R0 = R + 12, R1 = R0 + 52, m, cls = scaleClasses(), face = new Path2D(), pa = new Path2D(), pb = new Path2D();
+      face.arc(cx, cy, R1, 0, 6.2832); face.arc(cx, cy, R0, 0, 6.2832, true);
+      ctx.fillStyle = "rgba(2,6,38,0.8)"; ctx.fill(face, "evenodd");
+      for (m = 0; m < 1440; m++) {
+        var c = m % 60 === 0 ? 0 : m % 30 === 0 ? 1 : m % 10 === 0 ? 2 : m % 5 === 0 ? 3 : 4, a = (180 - m * 0.25) * RAD, sn = Math.sin(a), cs = Math.cos(a), len = cls[c].len;
+        cls[c].p.moveTo(cx + R1 * sn, cy + R1 * cs); cls[c].p.lineTo(cx + (R1 - len) * sn, cy + (R1 - len) * cs);
+      }
+      strokeScale(ctx, cls);
+      pa.arc(cx, cy, R0, 0, 6.2832); pb.arc(cx, cy, R1, 0, 6.2832);
+      yellowOutline(ctx, pa, 3.5); yellowOutline(ctx, pb, 11);
+    }
+    function bezelFlat(ctx, x0, y0, w, h, lc, my, mh) {          // round the flat map: a mark for every degree of longitude along the top and bottom, every degree of latitude at the sides
+      var d0 = 12, d1 = 64, cls = scaleClasses(), face = new Path2D(), pa = new Path2D(), pb = new Path2D(), lon, lat, x, y, c;
+      face.rect(x0 - d1, y0 - d1, w + 2 * d1, h + 2 * d1); face.rect(x0 - d0, y0 - d0, w + 2 * d0, h + 2 * d0);
+      ctx.fillStyle = "rgba(2,6,38,0.8)"; ctx.fill(face, "evenodd");
+      for (lon = Math.ceil(lc - 180); lon <= Math.floor(lc + 180); lon++) {
+        x = x0 + (lon - (lc - 180)) / 360 * w; c = ((lon % 15) + 15) % 15 === 0 ? 0 : ((lon % 5) + 5) % 5 === 0 ? 2 : 4;
+        cls[c].p.moveTo(x, y0 - d1); cls[c].p.lineTo(x, y0 - d1 + cls[c].len); cls[c].p.moveTo(x, y0 + h + d1); cls[c].p.lineTo(x, y0 + h + d1 - cls[c].len);
+      }
+      for (lat = -90; lat <= 90; lat++) {
+        y = my + (90 - lat) / 180 * mh; c = lat % 10 === 0 ? 0 : lat % 5 === 0 ? 2 : 4;
+        cls[c].p.moveTo(x0 - d1, y); cls[c].p.lineTo(x0 - d1 + cls[c].len, y); cls[c].p.moveTo(x0 + w + d1, y); cls[c].p.lineTo(x0 + w + d1 - cls[c].len, y);
+      }
+      strokeScale(ctx, cls);
+      pa.rect(x0 - d0, y0 - d0, w + 2 * d0, h + 2 * d0); pb.rect(x0 - d1, y0 - d1, w + 2 * d1, h + 2 * d1);
+      yellowOutline(ctx, pa, 3.5); yellowOutline(ctx, pb, 11);
+    }
+    function bezelOval(ctx, ex, ey, a, b, d0, d1) {              // round the oval map: 720 marks at equal distances along the edge, a long one every 15 degrees
+      var cls = scaleClasses(), face = new Path2D(), pa = new Path2D(), pb = new Path2D(), N = 4000, cum = [0], i, px = a, py = 0, j;
+      function pt(t, d) { var nx = Math.cos(t) / a, ny = Math.sin(t) / b, nn = Math.sqrt(nx * nx + ny * ny); return [ex + a * Math.cos(t) + nx / nn * d, ey + b * Math.sin(t) + ny / nn * d]; }
+      function ring(path, d, rev) { var n = 1440, k, q; for (k = 0; k <= n; k++) { q = pt((rev ? n - k : k) / n * 6.2832, d); if (k === 0) path.moveTo(q[0], q[1]); else path.lineTo(q[0], q[1]); } path.closePath(); }
+      ring(face, d1, false); ring(face, d0, true);
+      ctx.fillStyle = "rgba(2,6,38,0.8)"; ctx.fill(face, "evenodd");
+      for (i = 1; i <= N; i++) { var t = i / N * 6.2832, x = a * Math.cos(t), y = b * Math.sin(t); cum.push(cum[i - 1] + Math.sqrt((x - px) * (x - px) + (y - py) * (y - py))); px = x; py = y; }
+      var total = cum[N], nT = 720, at = 0;
+      for (j = 0; j < nT; j++) {
+        var want = j / nT * total; while (at < N - 1 && cum[at + 1] < want) at++;
+        var fr = (want - cum[at]) / Math.max(1e-9, cum[at + 1] - cum[at]), tt = (at + fr) / N * 6.2832, c = j % 30 === 0 ? 0 : j % 10 === 0 ? 2 : j % 5 === 0 ? 3 : 4;
+        var o = pt(tt, d1), n2 = pt(tt, d1 - cls[c].len); cls[c].p.moveTo(o[0], o[1]); cls[c].p.lineTo(n2[0], n2[1]);
+      }
+      strokeScale(ctx, cls);
+      ring(pa, d0, false); ring(pb, d1, false);
+      yellowOutline(ctx, pa, 3.5); yellowOutline(ctx, pb, 11);
+    }
     function savePng() {
       if (saveBusy) return;
       saveBusy = true; setSave("Preparing…");
-      var ms = last.ms >= 0 ? last.ms : clock.now(), z = zoneAt(ms), S = 1500, PX = 70, Wd = S + 2 * PX, TOP = 110, BH = ovalOn ? Math.round(S * OH / OW) : flatOn ? Math.round(S * FH / FW) : S, Ht = TOP + 150 + BH + 110;
+      var ms = last.ms >= 0 ? last.ms : clock.now(), z = zoneAt(ms), S = 1500, PX = 120, Wd = S + 2 * PX, TOP = 110, EXT = ovalOn ? 44 : 0, BODY = TOP + 200 + EXT;
+      var BH = ovalOn ? Math.round(S * OH / OW) : flatOn ? Math.round(S * FH / FW) : S, Ht = BODY + BH + 175 + EXT;
       var loc = new Date(ms + z.off * 3600000), tl = (((ms / 3600000 + z.off) % 24) + 24) % 24;
       var cv = document.createElement("canvas"); cv.width = Wd; cv.height = Ht;
-      var ctx = cv.getContext("2d"), cx = PX + S / 2, cy = TOP + 150 + S / 2, k = S / 1000;
-      ctx.fillStyle = "#061424"; ctx.fillRect(0, 0, Wd, Ht);
-      ctx.strokeStyle = "rgba(201,165,90,0.55)"; ctx.lineWidth = 2; ctx.strokeRect(22, 22, Wd - 44, Ht - 44);
+      var ctx = cv.getContext("2d"), cx = PX + S / 2, cy = BODY + S / 2, k = S / 1000;
+      paintBackdrop(ctx, Wd, Ht, Wd / 2, BODY + BH / 2, S / 2);
       ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = "#efe4c6"; ctx.font = "600 60px " + SERIF; ctx.fillText(DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + " " + loc.getUTCFullYear(), Wd / 2, TOP);
-      ctx.fillStyle = "#ffa31a"; ctx.font = "400 40px " + SANS; ctx.fillText(Math.floor(tl) + ":" + two(Math.floor((tl % 1) * 60)) + "   " + z.label, Wd / 2, TOP + 62);
+      ctx.fillStyle = "#f6ecd0"; ctx.font = "600 60px " + SERIF; ctx.fillText(DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + " " + loc.getUTCFullYear(), Wd / 2, TOP);
+      ctx.fillStyle = "#ffb02e"; ctx.font = "400 40px " + SANS; ctx.fillText(Math.floor(tl) + ":" + two(Math.floor((tl % 1) * 60)) + "   " + z.label, Wd / 2, TOP + 62);
       var body;
       if (!flatOn && !ovalOn) {
+        bezelRound(ctx, cx, cy, S / 2);
         var plate = ctx.createRadialGradient(cx, cy, 0, cx, cy, S / 2); plate.addColorStop(0, "#0d2a4a"); plate.addColorStop(1, "#061424");
         ctx.fillStyle = plate; ctx.beginPath(); ctx.arc(cx, cy, S / 2, 0, 6.2832); ctx.fill();
         var mpx = L.RM * 2 * k;
@@ -1270,13 +1323,14 @@
           ctx.drawImage(canv, px2 - w / 2, py2 - w / 2, w, w);
         };
         body = Promise.all([svgImage(under, S), svgImage(over, S)]).then(function (im) {
-          ctx.drawImage(im[0], PX, TOP + 150, S, S);
+          ctx.drawImage(im[0], PX, BODY, S, S);
           sprite(moonEl, cvMoon, MOON_HALF * 2);
-          ctx.save(); ctx.globalCompositeOperation = "lighter"; sprite(sunEl, cvSunR, SUN_RAYS * 2); ctx.restore(); sprite(sunEl, cvSunD, SUN_HALF * 2);
-          ctx.drawImage(im[1], PX, TOP + 150, S, S);
+          sprite(sunEl, cvSunD, SUN_HALF * 2);
+          ctx.drawImage(im[1], PX, BODY, S, S);
         });
       } else if (flatOn) {
-        var y0 = TOP + 150, kf = S / FW, my = y0 + FRT * kf, psi = norm(last.sk.moonLon - last.sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
+        var y0 = BODY, kf = S / FW, my = y0 + FRT * kf, psi = norm(last.sk.moonLon - last.sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
+        bezelFlat(ctx, PX, y0, S, BH, cur.flc || 0, my, FMH * kf);
         ctx.fillStyle = "#061424"; ctx.fillRect(PX, y0, S, BH);
         ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
         ctx.drawImage(cvFMap, PX, my, S, FMH * kf); ctx.drawImage(cvFShade, PX, my, S, FMH * kf);
@@ -1286,7 +1340,8 @@
           ctx.drawImage(im[1], PX, y0, S, BH);
         });
       } else {
-        var y1 = TOP + 150, ko = S / OW, psi2 = norm(last.sk.moonLon - last.sk.sunLon), illum2 = (1 - Math.cos(psi2 * RAD)) / 2;
+        var y1 = BODY, ko = S / OW, psi2 = norm(last.sk.moonLon - last.sk.sunLon), illum2 = (1 - Math.cos(psi2 * RAD)) / 2;
+        bezelOval(ctx, PX + S / 2, y1 + BH / 2, S / 2, BH / 2, 44, 96);
         ctx.save(); ctx.beginPath(); ctx.ellipse(PX + S / 2, y1 + BH / 2, S / 2, BH / 2, 0, 0, 6.2832); ctx.clip();
         ctx.fillStyle = "#061424"; ctx.fillRect(PX, y1, S, BH);
         ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
@@ -1300,7 +1355,7 @@
         });
       }
       body.then(function () {
-        ctx.textAlign = "center"; ctx.fillStyle = "#9aa9ba"; ctx.font = "400 26px " + SANS; ctx.fillText("©TwelveCubed · Sun and Moon clock · pin: " + place.name, Wd / 2, Ht - 56);
+        ctx.textAlign = "center"; ctx.fillStyle = "#c2cdf0"; ctx.font = "400 26px " + SANS; ctx.fillText("©TwelveCubed · Sun and Moon clock · pin: " + place.name, Wd / 2, Ht - 56);
         var u = new Date(ms), name = "twelvecubed-sun-moon-clock-" + u.getUTCFullYear() + "-" + two(u.getUTCMonth() + 1) + "-" + two(u.getUTCDate()) + "-" + two(u.getUTCHours()) + two(u.getUTCMinutes()) + "utc.png";
         cv.toBlob(function (b) {
           if (b) { var a = document.createElement("a"), url = URL.createObjectURL(b); a.href = url; a.download = name; a.style.display = "none"; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000); setSave("Saved"); }
