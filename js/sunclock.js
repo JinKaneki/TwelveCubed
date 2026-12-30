@@ -12,6 +12,9 @@
      the flat view (Flat, above the clock) shows the same Earth, night, Sun, Moon and pin on an ordinary world map centred on the zone's middle meridian, the dial opened
                    out into a ruler along the top and the three hands on a small clock in the corner.
      the rings     (optional) the zodiac, the houses of the pin and the planets, round a smaller map, as on the celestial clock of the RoTao page.
+     sky at a birth    the Find page and Saved people open this clock paused at the moment and place of a birth (the home page address carries it: #birth=...); a notice above the clock says so and brings the reader back.
+     full screen       the Full screen button (beside Round, Flat and Oval) fills the screen with the clock and the time, keeps the screen on (window.TCWake, js/theme.js) and has Dim and Close.
+   planetary hours   the ruler of the day, the planet of the hour now and the 24 hours of the day under the clock, and (optional, round view) a ring of them round the dial.
    Dawn, sunrise, true noon, sunset, dusk, daylight and the Moon's rise and set are worked out for the pin (astronomy-engine). Nothing is sent anywhere. */
 (function () {
   "use strict";
@@ -21,12 +24,18 @@
   var A = window.Astronomy, E = window.TCEphem, Astro = window.TCAstro, TZP = window.TC_TZPLACE || {}, GL = window.TC_GLYPHS || {};
   var reduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   var SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
-  var TINT = ["rgba(255,77,98,0.16)", "rgba(217,177,74,0.15)", "rgba(76,203,208,0.14)", "rgba(100,117,255,0.18)"];
-  var ELCOL = ["#ff6a7c", "#e0bb55", "#58d2d6", "#8a97ff"];
+  var ELCOL = ["#ff6b6b", "#46d37a", "#f2e24a", "#7ab0ff"];       // fire, earth, air, water: the colours of the signs on the My sky wheel
+  var LIL = "177,188,217";                                          // the pale lilac of its ring lines
+  var SG_FILL = 0.55, SG_SCALE = 0.52;                                // the signs: see-through colour inside, a strong line round it
   var BODIES = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto", "chiron", "node"];
   var NAMES = { sun: "Sun", moon: "Moon", mercury: "Mercury", venus: "Venus", mars: "Mars", jupiter: "Jupiter", saturn: "Saturn", uranus: "Uranus", neptune: "Neptune", pluto: "Pluto", chiron: "Chiron", node: "True Node" };
   var SPEEDS = [[1, "Real time"], [60, "1 hour per minute"], [600, "10 hours per minute"], [3600, "1 hour per second"], [21600, "6 hours per second"], [86400, "1 day per second"]];
   var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var PH_CH = ["saturn", "jupiter", "mars", "sun", "venus", "mercury", "moon"];                      // the old order of the planets, slowest first
+  var PH_RULER = ["sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn"];                    // the planet each weekday (Sunday first) is named for
+  var PH_DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var PH_COL = { sun: "#ffb627", moon: "#dfe7f2", mars: "#ff6454", mercury: "#b794ff", jupiter: "#46cdbd", venus: "#ff8cc6", saturn: "#c8a46a" };
+  var PH_USE = { sun: "leadership, health and being seen", moon: "home, rest and family", mars: "effort, courage and hard work", mercury: "letters, errands, study and trade", jupiter: "counsel, growth and generosity", venus: "friendship, beauty and pleasure", saturn: "patience, structure and finishing what is old" };
   var COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
   var GREENWICH = { name: "Greenwich, GB", lat: 51.48, lon: 0, tz: "Europe/London" };
   var SERIF = "Literata, Georgia, 'Times New Roman', serif", SANS = "Arial, Helvetica, 'Liberation Sans', sans-serif";
@@ -270,7 +279,7 @@
       return t ? { name: t[0] + ", " + t[1], lat: t[3], lon: t[4], tz: tz } : GREENWICH;
     })();
     function flag(k, dflt) { var v = store("tc_sc_" + k); return v === null || v === undefined ? dflt : v === "1"; }
-    var opt = { grid: flag("grid", true), twi: flag("twi", true), trk: flag("trk", false), zod: flag("zod", false), hou: flag("hou", true), pla: flag("pla", true), utc: flag("utc", false) };
+    var opt = { grid: flag("grid", true), twi: flag("twi", true), trk: flag("trk", false), zod: flag("zod", false), hou: flag("hou", true), pla: flag("pla", true), utc: flag("utc", false), hrs: flag("hrs", false) };
     var viewSaved = store("tc_sc_view"), flatOn = viewSaved === "flat", ovalOn = viewSaved === "oval";
     var clock = { base: Date.now(), perf: performance.now(), speed: 1, playing: true, subs: [], raf: 0, dirty: true };
     clock.now = function () { return clock.playing ? clock.base + (performance.now() - clock.perf) * clock.speed : clock.base; };
@@ -320,11 +329,17 @@
       play: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="f" d="M8 5.5v13l11-6.5z"/></svg>',
       pause: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="f" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>',
       loc: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle cx="12" cy="12" r="7.2"/></svg>',
-      save: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></svg>'
+      save: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></svg>',
+      full: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+      eye: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+      dim: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/></svg>',
+      close: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>'
     };
     host.innerHTML =
+      '<div class="sc-fsbar" data-fs-bar hidden><span class="sc-fsttl">Sun and Moon clock</span><button type="button" class="sc-b sc-txt" data-fs-awake aria-pressed="false">' + IC.eye + '<span>Keep screen on</span></button><button type="button" class="sc-b sc-txt" data-fs-dim aria-pressed="false">' + IC.dim + '<span>Dim</span></button><button type="button" class="sc-b sc-txt sc-fsx" data-fs-close aria-label="Close full screen">' + IC.close + '<span>Close</span></button><span class="sc-fsnote" data-fs-note role="status" aria-live="polite"></span></div>' +
+      '<div class="sc-birth" data-birth hidden><p class="sc-birth-t" data-birth-t></p><div class="sc-birth-b"><button type="button" class="sc-b sc-txt" data-birth-reset hidden>Back to the birth moment</button><button type="button" class="sc-b sc-txt" data-birth-back>Back to now</button></div></div>' +
       '<div class="sc-grid">' +
-      '<div class="sc-stagewrap"><div class="sc-viewrow"><div class="sc-view" role="group" aria-label="Map view"><button type="button" class="sc-vb" data-view="round" aria-pressed="' + (flatOn || ovalOn ? "false" : "true") + '">Round</button><button type="button" class="sc-vb" data-view="flat" aria-pressed="' + (flatOn ? "true" : "false") + '">Flat</button><button type="button" class="sc-vb" data-view="oval" aria-pressed="' + (ovalOn ? "true" : "false") + '">Oval</button></div></div><div class="sc-stage" data-stage role="img" aria-label="Sun and Moon clock" title="Tap the map to move the pin">' +
+      '<div class="sc-stagewrap"><div class="sc-viewrow"><div class="sc-view" role="group" aria-label="Map view"><button type="button" class="sc-vb" data-view="round" aria-pressed="' + (flatOn || ovalOn ? "false" : "true") + '">Round</button><button type="button" class="sc-vb" data-view="flat" aria-pressed="' + (flatOn ? "true" : "false") + '">Flat</button><button type="button" class="sc-vb" data-view="oval" aria-pressed="' + (ovalOn ? "true" : "false") + '">Oval</button></div><button type="button" class="sc-b sc-fsb" data-fs-open title="Full screen clock" aria-label="Full screen clock">' + IC.full + '<span class="sc-fst">Full screen</span></button></div><div class="sc-stage" data-stage role="img" aria-label="Sun and Moon clock" title="Tap the map to move the pin">' +
       '<div class="sc-map" data-mapwrap><canvas data-map aria-hidden="true"></canvas><canvas data-shade width="' + NB + '" height="' + NB + '" aria-hidden="true"></canvas></div>' +
       '<svg class="sc-under" data-under viewBox="-500 -500 1000 1000" aria-hidden="true" focusable="false"></svg>' +
       '<div class="sc-moon" data-moon aria-hidden="true"><canvas width="' + MOON_PX + '" height="' + MOON_PX + '"></canvas></div>' +
@@ -348,6 +363,8 @@
       '<dl class="sc-ev" data-ev></dl>' +
       '<div class="sc-bar" data-bar aria-hidden="true"><span class="sc-bar-now" data-bar-now></span></div>' +
       '<div class="sc-now" data-now-read></div>' +
+      '<div class="sc-ph" data-ph><span class="sc-lab">Planetary hours</span><p class="sc-phnow" data-ph-now></p><div class="sc-phs" data-ph-strip aria-hidden="true"></div>' +
+      '<details class="sc-phd"><summary>All 24 hours</summary><div class="sc-phl" data-ph-list></div></details></div>' +
       '<div class="sc-ctl" role="group" aria-label="Clock controls">' +
       '<div class="sc-row"><button type="button" class="sc-b" data-slow aria-label="Slower" title="Slower">' + IC.minus + '</button><button type="button" class="sc-b sc-play" data-play aria-label="Pause" title="Pause or play">' + IC.pause + '</button>' +
       '<button type="button" class="sc-b" data-fast aria-label="Faster" title="Faster">' + IC.plus + '</button><button type="button" class="sc-b sc-txt" data-live title="Back to the real time">Now</button><span class="sc-speed" data-speed></span></div>' +
@@ -356,7 +373,7 @@
       '<details class="sc-more"><summary>Show, step and jump</summary><div class="sc-more-body">' +
       '<fieldset class="sc-show"><legend class="sc-lab">Show</legend>' +
       '<label><input type="checkbox" data-opt="grid"> Map grid</label><label><input type="checkbox" data-opt="twi"> Twilight bands</label><label><input type="checkbox" data-opt="trk"> Day paths of the Sun and Moon</label>' +
-      '<label class="sc-rounds"><input type="checkbox" data-opt="zod"> Zodiac ring</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="hou"> Houses and angles</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="pla"> Planets</label>' +
+      '<label class="sc-rounds"><input type="checkbox" data-opt="zod"> Zodiac ring</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="hou"> Houses and angles</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="pla"> Planets</label><label class="sc-rounds"><input type="checkbox" data-opt="hrs"> Planetary hours ring</label>' +
       '<label><input type="checkbox" data-opt="utc"> Read the dial in UTC</label></fieldset>' +
       '<div class="sc-block"><span class="sc-lab">Step</span><div class="sc-row sc-steps"><button type="button" class="sc-b sc-txt" data-step="-86400000">&minus;1 day</button><button type="button" class="sc-b sc-txt" data-step="-3600000">&minus;1 h</button><button type="button" class="sc-b sc-txt" data-step="3600000">+1 h</button><button type="button" class="sc-b sc-txt" data-step="86400000">+1 day</button></div></div>' +
       '<div class="sc-block"><label class="sc-lab" for="' + uid + '-when">Jump to a date and time (the dial&rsquo;s own clock)</label><div class="sc-row"><input id="' + uid + '-when" type="datetime-local" step="60" min="1800-01-01T00:00" max="2199-12-31T23:59" data-when><button type="button" class="sc-b sc-txt" data-go>Go</button></div>' +
@@ -370,6 +387,9 @@
       '<p><b>The dial</b> reads the clock time of that zone: 12 at the bottom, 24 at the top, the hours running clockwise. The gold hand is the hour hand, the long blue one the minutes and the thin red line the seconds. Round noon the Sun stands near the gold hand; it can lie a little to one side of it, because the time zone is wider than the place and the Sun is not a perfect clock.</p>' +
       '<p><b>The Sun and the Moon</b> stand over the points of the Earth where each is directly overhead. The Moon is drawn lit as she really is, with her bright side turned to the Sun. The more of her is lit, the more the night near her is lightened.</p>' +
       '<p><b>Dawn and dusk</b> are civil twilight: the Sun six degrees below the horizon. <b>True noon</b> is when the Sun is highest at the pin. The times are for the pin and for the day on the dial, in the pin&rsquo;s own clock.</p>' +
+      '<p><b>Planetary hours</b> are the old way of dividing the day: the time from sunrise to sunset is cut into twelve equal hours, and the time from sunset to the next sunrise into twelve more, so the hours are long by day in summer and long by night in winter. The first hour of each day belongs to the planet the day is named for (Sunday the Sun, Monday the Moon, Tuesday Mars, Wednesday Mercury, Thursday Jupiter, Friday Venus, Saturday Saturn), and the hours after it follow the old order of the planets: Saturn, Jupiter, Mars, the Sun, Venus, Mercury, the Moon, and round again. Under Show, <b>Planetary hours ring</b> draws the hours round the round dial.</p>' +
+      '<p><b>Sky at a birth</b>: on the chart finder, <b>Sky at birth</b> (and the same button beside each saved person) opens this clock paused at the moment and place of that birth, with the pin on the birth place. A notice above the clock says whose birth it is; <b>Back to now</b> returns to the real time and to your own pin. Nothing about the birth is sent anywhere: it travels in the address of the page.</p>' +
+      '<p><b>Full screen</b>, the button beside Round, Flat and Oval, fills the screen with the clock and puts the time, the date and the place with it, like a desk or bedside clock. The screen is kept on while it is open (if the browser allows it; battery saver often refuses), <b>Dim</b> darkens everything for the night, and <b>Close</b> (or Esc) brings the page back. Taps on the map do nothing there, so the pin cannot be moved by accident.</p>' +
       '<p><b>The zodiac ring</b>, switched on under Show, brings back the celestial clock&rsquo;s outer rings (the zodiac, the houses of the pin and the planets) round a smaller map. Everything is worked out in your browser; nothing is sent anywhere.</p>' +
       '<p><b>The flat map</b> (Flat, above the clock) shows the same Earth as an ordinary world map, centred on the middle meridian of the pin&rsquo;s time zone. The ruler along the top is the dial opened out: the gold marker stands at the clock time, and each number is where the Sun stands at that hour. As the day goes on the Sun walks west, to the left. The small clock in the corner has the three hands.</p>' +
       '<p><b>The oval map</b> (Oval) is the same Earth on an egg-shaped world map, with the middle meridian of the pin&rsquo;s time zone down the centre. The hours stand on the equator, 12 in the middle, 24 at the left edge and 0 at the right; the curved lines are the hour meridians, and the dashed gold one is where the Sun stands at the clock time. A map this shape keeps the sizes of the lands true but bends their shapes towards the edges. The small clock sits in the corner.</p>' +
@@ -387,23 +407,23 @@
     /* ----- the layers drawn by script ----- */
     var L = null, W = window.TCWheel || null, wheelLoading = null;
     var gGeo, gParallel, gTrack, gSunPath, gMoonPath, gStatic, gZod, signEls = [], gHouse, cuspPath, anglePath, numEls = [], angEls = {}, gPl, plEls = {}, mcLine, icLine, gPin, pinRing, pinDot, pinTxt, gHands, hHour, hMin, hSec, hubs;
-    var staticKey = "";
+    var staticKey = "", gHrs = null, hrsKey = "", YEL = "#ffd21f";
     var defsOver;
 
     function layout() {
-      if (!opt.zod) return { RM: 478, ring: false };
+      if (!opt.zod) return { RM: 470, ring: false };
       var r = 500, o = { ring: true };
       if (opt.pla && W) { o.RP = 476; o.RPB = 18; r = 452; }
       if (opt.hou) { o.RH1 = r; o.RH0 = r - 28; r = o.RH0; }
-      o.RZ1 = r; o.RZ0 = r - 46; r = o.RZ0 - 4; o.RB1 = r; o.RB0 = r - 34; o.RM = o.RB0 - 6;
+      o.RZ1 = r; o.RZ0 = r - 54; r = o.RZ0 - 4; o.RB1 = r; o.RB0 = r - 34; o.RM = o.RB0 - 6;
       return o;
     }
     function rOf(lat) { return Math.min(L.RM, L.RM * (90 - lat) / COLAT); }
 
     function buildLayers() {
-      var key = [opt.zod, opt.hou && opt.zod, opt.pla && opt.zod && !!W, opt.grid, small()].join(",");
+      var key = [opt.zod, opt.hou && opt.zod, opt.pla && opt.zod && !!W, opt.grid, small(), fineOn(), opt.hrs, opt.hrs && !!W].join(",");
       if (key === staticKey && L) return false;
-      staticKey = key; L = layout();
+      staticKey = key; L = layout(); stage.classList.toggle("is-ring", !!L.ring);
       under.innerHTML = ""; over.innerHTML = "";
       var i, s, h, m;
       var RM = L.RM;
@@ -425,30 +445,33 @@
       gSunPath = el("circle", { fill: "none", stroke: "rgba(255,214,96,0.8)", "stroke-width": "2", "stroke-dasharray": "2 9", "stroke-linecap": "round", display: "none" }, gGeo);
       gMoonPath = el("circle", { fill: "none", stroke: "rgba(214,228,255,0.8)", "stroke-width": "2", "stroke-dasharray": "2 9", "stroke-linecap": "round", display: "none" }, gGeo);
       gParallel = el("circle", { fill: "none", stroke: "rgba(255,200,64,0.78)", "stroke-width": "1.8" }, gGeo);
-      var rim0 = L.ring ? L.RM : 478;
+      var rim0 = L.RM;
       el("circle", { r: rim0, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "2.2" }, under);
 
       /* --- over: rims, the 24-hour numerals and ticks, and (optionally) the rings --- */
       gStatic = el("g", null, over);
-      var tk = "", tk15 = "", tk5 = "", rOut = L.ring ? L.RB1 : 500, rIn0 = L.ring ? L.RB0 : RM;
+      var rOut = L.ring ? L.RB1 : 494, fine = !L.ring && fineOn();
       if (!L.ring) {
-        el("circle", { r: (RM + 500) / 2, fill: "none", stroke: "#12384f", "stroke-width": 500 - RM }, gStatic);
-        el("circle", { r: 500, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "2" }, gStatic);
+        el("circle", { r: (RM + 500) / 2, fill: "none", stroke: "#0b2538", "stroke-width": 500 - RM }, gStatic);
+        el("circle", { r: 497, fill: "none", stroke: YEL, "stroke-width": "6" }, gStatic);             // the outline: one strong yellow line on the edge of the dial
       } else {
-        el("circle", { r: 500, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "3" }, gStatic);
-        el("circle", { r: (L.RB0 + L.RB1) / 2, fill: "none", stroke: "#091d33", "stroke-width": L.RB1 - L.RB0 }, gStatic);
-        el("circle", { r: (L.RZ0 + L.RZ1) / 2, fill: "none", stroke: "#07182b", "stroke-width": L.RZ1 - L.RZ0 }, gStatic);
-        if (opt.hou) el("circle", { r: (L.RH0 + L.RH1) / 2, fill: "none", stroke: "#0a2340", "stroke-width": L.RH1 - L.RH0 }, gStatic);
-        [L.RB0, L.RB1, L.RZ0, L.RZ1].concat(opt.hou ? [L.RH1] : []).forEach(function (r) { el("circle", { r: r, fill: "none", stroke: "rgba(201,165,90,0.85)", "stroke-width": "1.5" }, gStatic); });
+        el("circle", { r: (L.RB0 + L.RB1) / 2, fill: "none", stroke: "#080f3a", "stroke-width": L.RB1 - L.RB0 }, gStatic);
+        el("circle", { r: (L.RZ0 + L.RZ1) / 2, fill: "none", stroke: "#060c34", "stroke-width": L.RZ1 - L.RZ0 }, gStatic);
+        if (opt.hou) el("circle", { r: (L.RH0 + L.RH1) / 2, fill: "none", stroke: "#0a1448", "stroke-width": L.RH1 - L.RH0 }, gStatic);
+        [L.RB0, L.RB1, L.RZ0, L.RZ1].concat(opt.hou ? [L.RH1] : []).forEach(function (r) { el("circle", { r: r, fill: "none", stroke: "rgba(" + LIL + ",0.85)", "stroke-width": "1.3" }, gStatic); });
+        el("circle", { r: 497.5, fill: "none", stroke: YEL, "stroke-width": "5" }, gStatic);              // the outline, on top of the bands
       }
-      for (m = 0; m < 288; m++) {                              // a tick every 5 minutes round the 24 hours (1.25 degrees); 24 at the top, 12 at the bottom
-        var ang = 180 - m * 1.25, hourTick = m % 12 === 0, quarter = m % 3 === 0, len = hourTick ? 13 : quarter ? 8 : 4;
-        var seg = "M" + P(L.ring ? L.RB1 : 499, ang) + "L" + P((L.ring ? L.RB1 : 499) - len, ang);
-        if (hourTick) tk += seg; else if (quarter) tk15 += seg; else tk5 += seg;
+      /* the scale, hanging from the outline like a ruler: a mark for every minute of the 24 hours (every 5 minutes on a smaller dial), the hours longest; 24 at the top, 12 at the bottom */
+      var sc = L.ring ? [[13, 2.8, 1], [10, 2.2, 1], [8, 1.7, 0.95], [6, 1.4, 0.85]] : [[20, 3.4, 1], [15, 2.6, 1], [11, 1.9, 0.95], [8, 1.5, 0.85], [4.5, 1.05, 0.7]];
+      var scP = sc.map(function () { return ""; }), nm = fine ? 1440 : 288, stp = fine ? 1 : 5, mi;
+      for (m = 0; m < nm; m++) {
+        mi = m * stp;
+        var ci = mi % 60 === 0 ? 0 : mi % 30 === 0 ? 1 : mi % (fine ? 10 : 15) === 0 ? 2 : mi % 5 === 0 ? 3 : 4;
+        if (ci > sc.length - 1) continue;
+        var ang = 180 - mi * 0.25;
+        scP[ci] += "M" + P(rOut, ang) + "L" + P(rOut - sc[ci][0], ang);
       }
-      el("path", { d: tk5, fill: "none", stroke: "rgba(239,228,198,0.34)", "stroke-width": "1" }, gStatic);
-      el("path", { d: tk15, fill: "none", stroke: "rgba(239,228,198,0.62)", "stroke-width": "1.3" }, gStatic);
-      el("path", { d: tk, fill: "none", stroke: "#efe4c6", "stroke-width": "2.2" }, gStatic);
+      for (m = sc.length - 1; m >= 0; m--) el("path", { d: scP[m], fill: "none", stroke: "rgba(255,214,40," + sc[m][2] + ")", "stroke-width": sc[m][1] }, gStatic);
       var sm = small();
       for (h = 1; h <= 24; h++) {
         var every3 = h % 3 === 0;
@@ -464,26 +487,27 @@
       gZod = null; gHouse = null; gPl = null; signEls = []; numEls = []; angEls = {}; plEls = {}; mcLine = icLine = null;
       if (L.ring) {
         gZod = el("g", null, over);
-        for (s = 0; s < 12; s++) {
-          var a0 = s * 30, a1 = a0 + 30;
-          el("path", { d: "M" + P(L.RZ1, a0) + "A" + L.RZ1 + " " + L.RZ1 + " 0 0 0 " + P(L.RZ1, a1) + "L" + P(L.RZ0, a1) + "A" + L.RZ0 + " " + L.RZ0 + " 0 0 1 " + P(L.RZ0, a0) + "Z", fill: TINT[s % 4] }, gZod);
-        }
         var bnd = "", t1 = "", t5 = "", t10 = "", Ld;
         for (Ld = 0; Ld < 360; Ld++) {
           if (Ld % 30 === 0) { bnd += "M" + P(L.RZ0, Ld) + "L" + P(L.RZ1, Ld); continue; }
-          var ln = Ld % 10 === 0 ? 14 : Ld % 5 === 0 ? 10 : 6, sg = "M" + P(L.RZ1, Ld) + "L" + P(L.RZ1 - ln, Ld);
+          var ln = Ld % 10 === 0 ? 12 : Ld % 5 === 0 ? 9 : 5.5, sg = "M" + P(L.RZ1, Ld) + "L" + P(L.RZ1 - ln, Ld);
           if (Ld % 10 === 0) t10 += sg; else if (Ld % 5 === 0) t5 += sg; else t1 += sg;
         }
-        el("path", { d: t1, fill: "none", stroke: "rgba(240,226,190,0.5)", "stroke-width": "0.9" }, gZod);
-        el("path", { d: t5, fill: "none", stroke: "rgba(240,226,190,0.8)", "stroke-width": "1.2" }, gZod);
-        el("path", { d: t10, fill: "none", stroke: "#f0e2be", "stroke-width": "1.5" }, gZod);
-        el("path", { d: bnd, fill: "none", stroke: "#c9a55a", "stroke-width": "1.7" }, gZod);
-        for (s = 0; s < 12; s++) signEls.push(el("path", { d: GL[SIGNS[s]] || "", fill: ELCOL[s % 4], stroke: ELCOL[s % 4], "stroke-width": "3", "stroke-linejoin": "round" }, over));
+        el("path", { d: t1, fill: "none", stroke: "rgba(" + LIL + ",0.55)", "stroke-width": "0.8" }, gZod);
+        el("path", { d: t5, fill: "none", stroke: "rgba(" + LIL + ",0.8)", "stroke-width": "1" }, gZod);
+        el("path", { d: t10, fill: "none", stroke: "rgba(" + LIL + ",0.95)", "stroke-width": "1.3" }, gZod);
+        el("path", { d: bnd, fill: "none", stroke: "rgba(" + LIL + ",0.85)", "stroke-width": "1.3" }, gZod);
+        for (s = 0; s < 12; s++) {                              // each sign: a dark halo, then the glyph in its element's colour, see-through inside, a strong line round it
+          var sgG = el("g", null, over), sgD = GL[SIGNS[s]] || "";
+          el("path", { d: sgD, fill: "rgba(2,6,30,0.8)", stroke: "rgba(2,6,30,0.8)", "stroke-width": "11", "stroke-linejoin": "round" }, sgG);
+          el("path", { d: sgD, fill: ELCOL[s % 4], "fill-opacity": SG_FILL, stroke: ELCOL[s % 4], "stroke-width": "4.6", "stroke-linejoin": "round" }, sgG);
+          signEls.push(sgG);
+        }
         if (opt.hou) {
           gHouse = el("g", null, over);
           mcLine = el("line", { x1: 0, y1: 0, stroke: "#f0d089", "stroke-width": "2", "stroke-dasharray": "9 7", opacity: "0.9" }, gHouse);
           icLine = el("line", { x1: 0, y1: 0, stroke: "#f0d089", "stroke-width": "1.6", "stroke-dasharray": "5 9", opacity: "0.4" }, gHouse);
-          cuspPath = el("path", { fill: "none", stroke: "rgba(201,165,90,0.65)", "stroke-width": "1.3" }, gHouse);
+          cuspPath = el("path", { fill: "none", stroke: "rgba(" + LIL + ",0.7)", "stroke-width": "1.2" }, gHouse);
           anglePath = el("path", { fill: "none", stroke: "#f0d089", "stroke-width": "2.6" }, gHouse);
           for (i = 0; i < 12; i++) { var tn = el("text", { "text-anchor": "middle", "dominant-baseline": "central", fill: "#cfd8dc", "font-size": sm ? 19 : 16, "font-weight": 600, "font-family": SANS }, gHouse); tn.textContent = i + 1; numEls.push(tn); }
           ["AC", "MC", "DC", "IC"].forEach(function (kk) {
@@ -506,7 +530,8 @@
         }
       }
 
-      /* the pin, then the hands on top */
+      /* the planetary hours ring (drawn by paintHrs once a second), then the pin and the hands on top */
+      gHrs = opt.hrs ? el("g", { "class": "sc-hrs" }, over) : null; hrsKey = "";
       gPin = el("g", null, over);
       pinRing = el("circle", { r: 11, fill: "rgba(255,200,64,0.22)", stroke: "#ffc840", "stroke-width": "2.2" }, gPin);
       pinDot = el("circle", { r: 4, fill: "#ffc840" }, gPin);
@@ -529,6 +554,7 @@
       return true;
     }
     function small() { var w = (ovalOn ? ovalEl : flatOn ? flatEl : stage).clientWidth; return w > 0 && w < 560; }
+    function fineOn() { var w = stage.clientWidth; return w >= 520; }
 
     /* ----- the painted Earth: resampled from the equirectangular texture into the polar view ----- */
     var tex = null, texCv = null, texSpan = 180, mapPx = 0, mapTimer = 0;
@@ -627,6 +653,86 @@
       for (t = start; t < end; t += 600000) { var s = sky(t), aa = altAz(place.lat, place.lon, s.sun); if (aa.alt > -0.833) tot += 600000; }
       return tot;
     }
+    /* ----- planetary hours ----- */
+    function sunSearch(dir, from) { try { return tms(A.SearchRiseSet(A.Body.Sun, new A.Observer(place.lat, place.lon, 0), dir, new Date(from), 1.3)); } catch (e) { return null; } }
+    function phDay(r, s, n) {                                   // one planetary day: sunrise r, sunset s, the next sunrise n; 12 day hours, then 12 night hours
+      var wd = new Date(r + offAt(r) * 3600000).getUTCDay(), k0 = PH_CH.indexOf(PH_RULER[wd]), dl = (s - r) / 12, nl = (n - s) / 12, hrs = [], i, a, day;
+      for (i = 0; i < 24; i++) { day = i < 12; a = day ? r + i * dl : s + (i - 12) * nl; hrs.push({ t0: a, t1: a + (day ? dl : nl), p: PH_CH[(k0 + i) % 7], n: i % 12 + 1, day: day }); }
+      return { rise: r, set: s, next: n, wd: wd, ruler: PH_RULER[wd], hrs: hrs };
+    }
+    function lastBefore(dir, t) {                               // the last sunrise (dir +1) or sunset (dir -1) before t, found by stepping forward from a day and a quarter back, so a short polar-edge day is not skipped
+      var H = 3600000, a = sunSearch(dir, t - 30 * H), b, g = 0;
+      while (a !== null && g++ < 3) { b = sunSearch(dir, a + 60000); if (b !== null && b < t) a = b; else break; }
+      return a !== null && a < t ? a : null;
+    }
+    function planetHours(st) {                                  // the planetary day of the dial's date, and the one before it (its night ends this morning)
+      var r0 = st.rise, s0 = st.set, H = 3600000;
+      if (r0 === null || s0 === null || s0 <= r0) return null;
+      var r1 = sunSearch(+1, s0); if (r1 === null || r1 <= s0) return null;
+      var sm = lastBefore(-1, r0); if (sm === null) return null;
+      var rm = lastBefore(+1, sm); if (rm === null) return null;
+      return { prev: phDay(rm, sm, r0), cur: phDay(r0, s0, r1) };
+    }
+    function phNow(ph, ms) {
+      var all = ph.prev.hrs.concat(ph.cur.hrs), i;
+      for (i = 0; i < all.length; i++) if (ms >= all[i].t0 && ms < all[i].t1) return { h: all[i], i: i, pd: i < 24 ? ph.prev : ph.cur };
+      return null;
+    }
+    function ordn(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+    function hh(t) { return hm(t, offAt(t)); }
+    function hlocal(t) { return (((t / 3600000 + offAt(t)) % 24) + 24) % 24; }
+    function paintPH(ev, ms) {
+      var ph = ev.ph, n = ph ? phNow(ph, ms) : null, pd, html, j;
+      if (!ph) {
+        setHTML("phnow", readNodes.phNow, "The Sun does not rise and set on every day around this date at the pin (polar day or polar night), so there are no planetary hours.");
+        setHTML("phstrip", readNodes.phStrip, ""); setHTML("phlist", readNodes.phList, ""); return;
+      }
+      pd = n ? n.pd : ph.cur;
+      if (n) html = "<b>Hour of " + NAMES[n.h.p] + "</b> &middot; the " + ordn(n.h.n) + " hour of the " + (n.h.day ? "day" : "night") + " &middot; " + hh(n.h.t0) + "&ndash;" + hh(n.h.t1) + '<span class="sc-sm">Traditionally: ' + PH_USE[n.h.p] + ".</span>";
+      else html = "The planetary hours of " + PH_DAYNAME[pd.wd] + ".";
+      html += '<span class="sc-phday">' + PH_DAYNAME[pd.wd] + " is the day of " + (pd.ruler === "sun" || pd.ruler === "moon" ? "the " : "") + NAMES[pd.ruler] + ": its hours run from sunrise to the next sunrise.</span>";
+      setHTML("phnow", readNodes.phNow, html);
+      function title(h) { return esc(NAMES[h.p] + ", " + ordn(h.n) + " hour of the " + (h.day ? "day" : "night") + ", " + hh(h.t0) + "–" + hh(h.t1)); }
+      function cells(day) {
+        var out = "";
+        for (j = 0; j < 24; j++) {
+          var h = pd.hrs[j]; if (h.day !== day) continue;
+          out += '<span class="sc-phc' + (day ? "" : " is-night") + (h.t1 <= ms ? " is-past" : "") + (n && n.h === h ? " is-now" : "") + '" style="background:' + PH_COL[h.p] + '" title="' + title(h) + '"></span>';
+        }
+        return out;
+      }
+      setHTML("phstrip", readNodes.phStrip, '<div class="sc-phgrp"><div class="sc-phg">' + cells(true) + '</div><span class="sc-phcap">Day &middot; ' + hh(pd.rise) + " to " + hh(pd.set) + '</span></div><div class="sc-phgrp"><div class="sc-phg">' + cells(false) + '</div><span class="sc-phcap">Night &middot; ' + hh(pd.set) + " to " + hh(pd.next) + "</span></div>");
+      function items(day) {
+        var out = "";
+        for (j = 0; j < 24; j++) {
+          var h = pd.hrs[j]; if (h.day !== day) continue;
+          out += '<li class="' + (h.t1 <= ms ? "is-past" : "") + (n && n.h === h ? " is-now" : "") + '"><i style="background:' + PH_COL[h.p] + '"></i><span>' + h.n + "</span><b>" + NAMES[h.p] + '</b><span class="t">' + hh(h.t0) + "&ndash;" + hh(h.t1) + "</span></li>";
+        }
+        return out;
+      }
+      setHTML("phlist", readNodes.phList, '<div><p class="sc-phcap">Day hours</p><ol>' + items(true) + '</ol></div><div><p class="sc-phcap">Night hours</p><ol>' + items(false) + "</ol></div>");
+    }
+    function paintHrs(ev, ms) {                                 // the ring on the round dial: the hours of the planetary days that touch this date, at their clock times
+      if (!gHrs || !L) return;
+      var ph = ev.ph, n = ph ? phNow(ph, ms) : null, key = ev.key + "|" + (ph ? 1 : 0) + "|" + (n ? n.i : -1) + "|" + (W ? 1 : 0) + "|" + L.RM + "|" + small();
+      if (key === hrsKey) return;
+      hrsKey = key; gHrs.innerHTML = "";
+      if (!ph) return;
+      var th = small() ? 36 : 28, rO = L.ring ? L.RM - 3 : L.RM - (small() ? 58 : 54), rI = rO - th, rM = (rO + rI) / 2, all = ph.prev.hrs.concat(ph.cur.hrs), nowArc = null;
+      all.forEach(function (h) {
+        var s0 = Math.max(h.t0, ev.start), s1 = Math.min(h.t1, ev.end); if (s1 <= s0) return;
+        var a0 = 180 - hlocal(s0) * 15, a1 = a0 - (s1 - s0) / 3600000 * 15, col = PH_COL[h.p];
+        var d = "M" + P(rO, a0) + "A" + f2(rO) + " " + f2(rO) + " 0 0 1 " + P(rO, a1) + "L" + P(rI, a1) + "A" + f2(rI) + " " + f2(rI) + " 0 0 0 " + P(rI, a0) + "Z";
+        el("path", { d: d, fill: h.day ? "rgba(22,58,92,0.86)" : "rgba(5,16,30,0.88)", stroke: "rgba(201,165,90,0.75)", "stroke-width": "1.2" }, gHrs);
+        el("path", { d: "M" + P(rO, a0) + "A" + f2(rO) + " " + f2(rO) + " 0 0 1 " + P(rO, a1) + "L" + P(rO - 5, a1) + "A" + f2(rO - 5) + " " + f2(rO - 5) + " 0 0 0 " + P(rO - 5, a0) + "Z", fill: col, opacity: "0.95" }, gHrs);
+        if (n && n.h === h) nowArc = d;
+        if (W && W.GLYPH && W.GLYPH[h.p] && (a0 - a1) * RAD * rM >= th * 0.85) {
+          var gp = pol(rM - 2, (a0 + a1) / 2), g = el("g", { transform: "translate(" + f2(gp[0]) + " " + f2(gp[1]) + ") scale(" + f2(th * 0.0092) + ") translate(-50 -50)" }, gHrs);
+          g.innerHTML = W.GLYPH[h.p](col);
+        }
+      });
+      if (nowArc) el("path", { d: nowArc, fill: "rgba(255,255,255,0.1)", stroke: "#ffffff", "stroke-width": "2.8", "stroke-linejoin": "round" }, gHrs);
+    }
     function events(ms) {
       var b = dayBounds(ms), key = b.start + "|" + place.lat.toFixed(2) + "|" + place.lon.toFixed(2) + "|" + (opt.utc ? "u" : "");
       if (evCache && evCache.key === key) return evCache;
@@ -639,6 +745,7 @@
         var pstart = b.start - 86400000, pend = b.start, ps = sunTimes(pstart, pend, ob);
         if (st.rise !== null && st.set !== null && ps.rise !== null && ps.set !== null) ev.dlDelta = ev.dl - (ps.set - ps.rise);
       } catch (e) { /* none */ }
+      try { ev.ph = planetHours(st); } catch (e) { ev.ph = null; }
       evCache = ev;
       return ev;
     }
@@ -936,7 +1043,7 @@
 
     /* ----- per-instant drawing ----- */
     var cur = { lc: null, sunKey: "", moonKey: "", sp: "", phase: "", text: 0, aria: -1, pl: null, planetsAt: 0, retro: {}, evKey: "", read: {}, trackKey: "" };
-    var readNodes = { clock: q("[data-clock]"), date: q("[data-date]"), placename: q("[data-placename]"), zone: q("[data-zone]"), status: q("[data-status]"), ev: q("[data-ev]"), bar: q("[data-bar]"), barNow: q("[data-bar-now]"), nowRead: q("[data-now-read]"), play: q("[data-play]"), speed: q("[data-speed]"), when: q("[data-when]"), saveLab: q("[data-save-lab]") };
+    var readNodes = { clock: q("[data-clock]"), date: q("[data-date]"), placename: q("[data-placename]"), zone: q("[data-zone]"), status: q("[data-status]"), ev: q("[data-ev]"), bar: q("[data-bar]"), barNow: q("[data-bar-now]"), nowRead: q("[data-now-read]"), play: q("[data-play]"), speed: q("[data-speed]"), when: q("[data-when]"), saveLab: q("[data-save-lab]"), phNow: q("[data-ph-now]"), phStrip: q("[data-ph-strip]"), phList: q("[data-ph-list]"), birth: q("[data-birth]"), birthT: q("[data-birth-t]"), birthReset: q("[data-birth-reset]"), birthBack: q("[data-birth-back]") };
     function setText(key, node, txt) { if (cur.read[key] !== txt) { cur.read[key] = txt; node.textContent = txt; } }
     function setHTML(key, node, html) { if (cur.read[key] !== html) { cur.read[key] = html; node.innerHTML = html; } }
     function setT(node, x, y, extra) { node.setAttribute("transform", "translate(" + f2(x) + " " + f2(y) + ")" + (extra || "")); }
@@ -994,7 +1101,7 @@
         var H = E.houses(ms, place.lat, place.lon), mc = H.mc, rho = (place.lon - lc) - mc;
         function at(Lg) { return norm(rho + Lg); }
         gZod.setAttribute("transform", "rotate(" + f2(-rho) + ")");
-        for (var s = 0; s < 12; s++) { var gp = pol((L.RZ0 + L.RZ1) / 2 - 2, at(s * 30 + 15)); signEls[s].setAttribute("transform", "translate(" + f2(gp[0]) + " " + f2(gp[1]) + ") scale(0.3) translate(-50 -50)"); }
+        for (var s = 0; s < 12; s++) { var sa = at(s * 30 + 15), gp = pol((L.RZ0 + L.RZ1) / 2, sa); signEls[s].setAttribute("transform", "translate(" + f2(gp[0]) + " " + f2(gp[1]) + ") rotate(" + f2(180 - sa) + ") scale(" + SG_SCALE + ") translate(-50 -50)"); }
         if (gHouse) {
           var cusps = H.cusps, cd = "", ad = "", angIdx = { 0: "AC", 3: "IC", 6: "DC", 9: "MC" };
           for (i = 0; i < 12; i++) {
@@ -1077,6 +1184,8 @@
           '<p class="sc-line sc-moonev"><b>Moonrise</b> ' + (ev.moonrise !== null ? hm(ev.moonrise, offAt(ev.moonrise)) : "&ndash;") + " &middot; <b>Moonset</b> " + (ev.moonset !== null ? hm(ev.moonset, offAt(ev.moonset)) : "&ndash;") + "</p>" +
           '<p class="sc-line sc-signs">Sun in ' + signText(sk.sunLon) + " &middot; Moon in " + signText(sk.moonLon) + "</p>";
         setHTML("nowread", readNodes.nowRead, nowh);
+        if (birth) { var away = !(Math.abs(ms - birth.ms) < 90000 && !clock.playing); if (birth.away !== away) { birth.away = away; readNodes.birthReset.hidden = !away; } }
+        paintPH(ev, ms); if (!flat && !oval) paintHrs(ev, ms);
       }
       var minute = Math.floor(ms / 60000);
       if (minute !== cur.aria) {
@@ -1092,7 +1201,7 @@
     function speedIndex() { for (var i = 0; i < SPEEDS.length; i++) if (SPEEDS[i][0] === Math.abs(clock.speed)) return i; return 0; }
     function setSpeedIdx(i) { i = Math.max(0, Math.min(maxSpeed, i)); clock.setSpeed((clock.speed < 0 ? -1 : 1) * SPEEDS[i][0]); }
     q("[data-play]").addEventListener("click", function () { if (clock.playing) clock.pause(); else clock.play(); });
-    q("[data-live]").addEventListener("click", function () { clock.live(); });
+    q("[data-live]").addEventListener("click", function () { endBirth(); clock.live(); });
     q("[data-slow]").addEventListener("click", function () { setSpeedIdx(speedIndex() - 1); });
     q("[data-fast]").addEventListener("click", function () { setSpeedIdx(speedIndex() + 1); if (!clock.playing) clock.play(); });
     host.querySelectorAll("[data-step]").forEach(function (b) { b.addEventListener("click", function () { clock.set(clock.now() + parseInt(b.getAttribute("data-step"), 10)); }); });
@@ -1122,6 +1231,7 @@
       if (t) clock.set(t);
     });
 
+    var fs = { on: false, native: false, opener: null };
     /* the pin */
     var placeSel = q("[data-place]");
     function syncPlaceSelect() {
@@ -1130,7 +1240,37 @@
       Object.keys(EXTRA).forEach(function (k) { if (EXTRA[k][0] + ", " + EXTRA[k][1] === place.name) v = k; });
       placeSel.value = v;
     }
-    function setPlace(p) { place = p; store("tc_astro_place", JSON.stringify(p)); syncPlaceSelect(); evCache = null; cur.lc = null; clock.kick(); }
+    function setPlace(p) { place = p; store("tc_astro_place", JSON.stringify(p)); if (birth) birth.pin = false; syncPlaceSelect(); evCache = null; cur.lc = null; clock.kick(); }
+    /* ----- the sky at a birth: paused at that moment, the pin on the birth place (shown, not saved: the reader's own pin comes back with Back to now) ----- */
+    var birth = null;
+    function showBirth(b) {
+      var tz = b.z, ymd = b.d.split("-").map(Number), hh = b.t ? parseInt(b.t, 10) : 12, mi = b.t ? parseInt(b.t.split(":")[1], 10) : 0, ms = NaN, notes = [], pin = null;
+      try { ms = Astro.localToUtc(ymd[0], ymd[1], ymd[2], hh, mi, tz).ms; } catch (e) { ms = NaN; }
+      readNodes.birth.hidden = false;
+      readNodes.birthT.textContent = "";
+      if (!isFinite(ms)) { readNodes.birthT.textContent = "The sky at that birth could not be worked out in this browser (its time zone was not recognised)."; readNodes.birthReset.hidden = true; birth = null; return; }
+      if (!b.t) notes.push("The birth time is not known, so noon is shown.");
+      if (b.p) pin = { name: b.p.n, lat: b.p.a, lon: b.p.o, tz: tz };
+      else if (TZP[tz]) { pin = { name: TZP[tz][0] + ", " + TZP[tz][1], lat: TZP[tz][3], lon: TZP[tz][4], tz: tz }; notes.push("The birth place is not given, so the pin is on " + pin.name + ", a city of the same time zone."); }
+      else notes.push("The birth place is not given, so the pin stays where it was.");
+      var wd = new Date(Date.UTC(ymd[0], ymd[1] - 1, ymd[2])).getUTCDay();
+      birth = { ms: ms, prev: place, pin: !!pin, away: false, who: b.n };
+      if (pin) { place = pin; syncPlaceSelect(); evCache = null; cur.lc = null; }
+      var strong = document.createElement("strong"); strong.textContent = b.n ? "Sky at the birth of " + b.n : "Sky at a birth";
+      readNodes.birthT.appendChild(strong);
+      readNodes.birthT.appendChild(document.createTextNode(" · " + DAYS[wd] + " " + ymd[2] + " " + MONTHS[ymd[1] - 1] + " " + ymd[0] + ", " + two(hh) + ":" + two(mi) + (b.p || pin ? " · " + place.name : "") + ". The clock is paused here."));
+      if (notes.length) { var sm = document.createElement("span"); sm.className = "sc-birth-n"; sm.textContent = notes.join(" "); readNodes.birthT.appendChild(sm); }
+      readNodes.birthReset.hidden = true;
+      clock.set(ms); clock.pause(); clock.kick();
+    }
+    function endBirth() {
+      readNodes.birth.hidden = true;
+      if (!birth) return;
+      if (birth.pin) { place = birth.prev; syncPlaceSelect(); evCache = null; cur.lc = null; }
+      birth = null; readNodes.birth.hidden = true; clock.kick();
+    }
+    readNodes.birthBack.addEventListener("click", function () { endBirth(); clock.live(); });
+    readNodes.birthReset.addEventListener("click", function () { if (birth) { clock.set(birth.ms); clock.pause(); } });
     function nearestZone(lat, lon) {                           // the time zone of the nearest known city, if one is within 1500 km
       var best = null, bd = 1e9;
       Object.keys(TZP).forEach(function (k) {
@@ -1153,6 +1293,7 @@
       navigator.geolocation.getCurrentPosition(function (pos) { setPlace({ name: "Your location", lat: pos.coords.latitude, lon: pos.coords.longitude, tz: tz }); }, function () { /* declined */ }, { timeout: 8000 });
     });
     stage.addEventListener("click", function (ev) {
+      if (fs.on) return;
       var r = stage.getBoundingClientRect(), k = 1000 / r.width, x = (ev.clientX - r.left - r.width / 2) * k, y = (ev.clientY - r.top - r.height / 2) * k, d = Math.sqrt(x * x + y * y);
       if (d > L.RM) return;
       var lat = 90 - COLAT * d / L.RM, lon = wrap180(Math.atan2(x, y) * DEG + cur.lc);
@@ -1160,12 +1301,14 @@
     });
 
     flatEl.addEventListener("click", function (ev) {
+      if (fs.on) return;
       var r = flatEl.getBoundingClientRect(), k = FW / r.width, x = (ev.clientX - r.left) * k, y = (ev.clientY - r.top) * k;
       if (y < FRT || y > FRT + FMH) return;
       var lat = 90 - (y - FRT) / FMH * 180, lon = wrap180((cur.flc || 0) - 180 + x / FW * 360);
       setPlace({ name: latText(lat) + " " + lonText(lon), lat: Math.max(-89.5, Math.min(89.5, lat)), lon: lon, tz: nearestZone(lat, lon) });
     });
     ovalEl.addEventListener("click", function (ev) {
+      if (fs.on) return;
       var r = ovalEl.getBoundingClientRect(), k = OW / r.width, h = hamInv((ev.clientX - r.left) * k, (ev.clientY - r.top) * k);
       if (!h) return;
       var lat = h[0], lon = wrap180((cur.olc || 0) + h[1]);
@@ -1201,10 +1344,81 @@
         var k = cb.getAttribute("data-opt"); opt[k] = cb.checked; store("tc_sc_" + k, cb.checked ? "1" : "0");
         applyOpts();
         var go2 = function () { staticKey = ""; cur.lc = null; cur.sunKey = ""; clock.kick(); };
-        if (k === "zod" && opt.zod && !W) ensureWheel().then(go2); else go2();
+        if (((k === "zod" && opt.zod) || (k === "hrs" && opt.hrs)) && !W) ensureWheel().then(go2); else go2();
       });
     });
     applyOpts();
+
+    /* ----- full screen: the clock and the time on a dark screen, the screen kept on, Dim and Close ----- */
+    var fsBar = q("[data-fs-bar]"), fsOpenB = q("[data-fs-open]"), fsAwakeB = q("[data-fs-awake]"), fsDimB = q("[data-fs-dim]"), fsCloseB = q("[data-fs-close]"), fsNote = q("[data-fs-note]");
+    var fsViewRow = q(".sc-viewrow"), fsSide = q(".sc-side"), fsSaid = "", fsSaidT = 0;
+    function fsNative() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+    function fsWake() { return window.TCWake || null; }
+    function fsPaintNote() {
+      var w = fsWake(), t = fsSaid;
+      if (!t && w && w.has("sunclock")) { var st = w.state(); if (!st.holding) t = st.refused ? "The browser would not keep the screen on (battery saver?). The clock keeps running." : st.lost ? "The browser let the screen sleep (battery saver?). The clock keeps running." : ""; }
+      fsNote.textContent = t;
+      if (w) fsAwakeB.setAttribute("aria-pressed", w.has("sunclock") ? "true" : "false");
+    }
+    function fsSay(t) { fsSaid = t; clearTimeout(fsSaidT); fsSaidT = setTimeout(function () { fsSaid = ""; fsPaintNote(); }, 5000); fsPaintNote(); }
+    function fsLayout() {                                       // the size of the map: as large as the screen allows beside or above the time
+      if (!fs.on) return;
+      var r = host.getBoundingClientRect(), cs = getComputedStyle(host), px = function (v) { return parseFloat(v) || 0; };
+      var W = r.width - px(cs.paddingLeft) - px(cs.paddingRight), H = r.height - px(cs.paddingTop) - px(cs.paddingBottom) - fsBar.offsetHeight;
+      var land = W > H * 1.15;
+      host.classList.toggle("is-fs-land", land);
+      var vr = fsViewRow.offsetHeight + px(getComputedStyle(fsViewRow).marginBottom);
+      var aw = Math.max(120, W - (land ? fsSide.offsetWidth + 28 : 0)), ah = Math.max(120, H - vr - (land ? 0 : fsSide.offsetHeight + 12) - 6);
+      host.style.setProperty("--fs-s", Math.floor(Math.min(aw, ah)) + "px");
+      host.style.setProperty("--fs-flat", Math.floor(Math.min(aw, ah * 2000 / 1140)) + "px");
+      host.style.setProperty("--fs-oval", Math.floor(Math.min(aw, ah * 2)) + "px");
+    }
+    function fsDimPaint() { var on = store("tc_sc_fsdim") === "1"; host.classList.toggle("is-dim", fs.on && on); fsDimB.setAttribute("aria-pressed", on ? "true" : "false"); }
+    function fsOpen() {
+      if (fs.on) return;
+      fs.on = true; fs.opener = document.activeElement;
+      host.classList.add("is-full"); document.documentElement.classList.add("sc-fs-lock");
+      host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Sun and Moon clock, full screen");
+      fsBar.hidden = false; fsDimPaint();
+      var w = fsWake();
+      fsAwakeB.hidden = !(w && w.supported());
+      if (w && w.supported()) w.on("sunclock").then(function (ok) { if (!ok && fs.on) fsPaintNote(); });
+      fsPaintNote(); fsLayout();
+      try { var f = host.requestFullscreen || host.webkitRequestFullscreen, pr = f && f.call(host); fs.native = !!f; if (pr && pr.catch) pr.catch(function () { fs.native = false; }); } catch (e) { fs.native = false; }
+      try { fsCloseB.focus(); } catch (e) { /* ignore */ }
+      cur.lc = null; clock.kick();
+      setTimeout(fsLayout, 60); setTimeout(fsLayout, 400);
+    }
+    function fsClose() {
+      if (!fs.on) return;
+      fs.on = false;
+      host.classList.remove("is-full", "is-fs-land", "is-dim"); document.documentElement.classList.remove("sc-fs-lock");
+      host.removeAttribute("role"); host.removeAttribute("aria-modal"); host.removeAttribute("aria-label");
+      ["--fs-s", "--fs-flat", "--fs-oval"].forEach(function (n) { host.style.removeProperty(n); });
+      fsBar.hidden = true; clearTimeout(fsSaidT); fsSaid = ""; fsNote.textContent = "";
+      var w = fsWake(); if (w) w.off("sunclock");
+      if (fsNative()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* ignore */ } }
+      fs.native = false;
+      try { if (fs.opener && fs.opener.focus) fs.opener.focus(); } catch (e) { /* ignore */ }
+      fs.opener = null; cur.lc = null; clock.kick();
+      setTimeout(onResize, 30);
+    }
+    fsOpenB.addEventListener("click", fsOpen);
+    fsCloseB.addEventListener("click", fsClose);
+    fsDimB.addEventListener("click", function () { store("tc_sc_fsdim", store("tc_sc_fsdim") === "1" ? "0" : "1"); fsDimPaint(); });
+    fsAwakeB.addEventListener("click", function () {
+      var w = fsWake(); if (!w) return;
+      if (w.has("sunclock")) { w.off("sunclock"); fsSay("The screen may sleep again."); }
+      else w.on("sunclock").then(function (ok) { fsSay(ok ? "The screen will stay on." : "The browser would not keep the screen on. Battery saver and low power mode often refuse; it may work once they are off."); });
+      fsPaintNote();
+    });
+    if (fsWake()) fsWake().onChange(function () { if (fs.on) fsPaintNote(); });
+    document.addEventListener("keydown", function (e) { if (fs.on && e.key === "Escape") { e.preventDefault(); fsClose(); } });
+    function fsChanged() { if (fs.on && fs.native && !fsNative()) fsClose(); else if (fs.on) setTimeout(fsLayout, 60); }
+    document.addEventListener("fullscreenchange", fsChanged); document.addEventListener("webkitfullscreenchange", fsChanged);
+    window.addEventListener("resize", function () { if (fs.on) fsLayout(); });
+    window.addEventListener("orientationchange", function () { if (fs.on) setTimeout(fsLayout, 200); });
+    if ("ResizeObserver" in window) { var roFs = new ResizeObserver(function () { if (fs.on) fsLayout(); }); roFs.observe(host); roFs.observe(fsSide); }
 
     /* ----- Save as a picture: the date and time, the clock as it stands, and the pin ----- */
     var saveBusy = false;
@@ -1216,7 +1430,6 @@
       return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone)); });
     }
     /* the picture's own dress: a night sky in the site's indigo with a few stars, a gold frame, and round the clock a strong yellow outline with a finely graduated scale */
-    var YEL = "#ffd21f";
     function paintBackdrop(ctx, Wd, Ht, cx, cy, R) {
       var g = ctx.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, "#0c1a74"); g.addColorStop(0.5, "#08104a"); g.addColorStop(1, "#040835");
       ctx.fillStyle = g; ctx.fillRect(0, 0, Wd, Ht);
@@ -1251,18 +1464,6 @@
     function yellowOutline(ctx, path, lw) {                      // the strong yellow line, with a soft glow
       ctx.save(); ctx.lineJoin = "round"; ctx.strokeStyle = YEL; ctx.lineWidth = lw;
       ctx.shadowColor = "rgba(255,205,0,0.75)"; ctx.shadowBlur = 26; ctx.stroke(path); ctx.shadowBlur = 0; ctx.stroke(path); ctx.restore();
-    }
-    function bezelRound(ctx, cx, cy, R) {                        // one mark for every minute of the 24-hour dial (1440), the hours longest
-      var R0 = R + 12, R1 = R0 + 52, m, cls = scaleClasses(), face = new Path2D(), pa = new Path2D(), pb = new Path2D();
-      face.arc(cx, cy, R1, 0, 6.2832); face.arc(cx, cy, R0, 0, 6.2832, true);
-      ctx.fillStyle = "rgba(2,6,38,0.8)"; ctx.fill(face, "evenodd");
-      for (m = 0; m < 1440; m++) {
-        var c = m % 60 === 0 ? 0 : m % 30 === 0 ? 1 : m % 10 === 0 ? 2 : m % 5 === 0 ? 3 : 4, a = (180 - m * 0.25) * RAD, sn = Math.sin(a), cs = Math.cos(a), len = cls[c].len;
-        cls[c].p.moveTo(cx + R1 * sn, cy + R1 * cs); cls[c].p.lineTo(cx + (R1 - len) * sn, cy + (R1 - len) * cs);
-      }
-      strokeScale(ctx, cls);
-      pa.arc(cx, cy, R0, 0, 6.2832); pb.arc(cx, cy, R1, 0, 6.2832);
-      yellowOutline(ctx, pa, 3.5); yellowOutline(ctx, pb, 11);
     }
     function bezelFlat(ctx, x0, y0, w, h, lc, my, mh) {          // round the flat map: a mark for every degree of longitude along the top and bottom, every degree of latitude at the sides
       var d0 = 12, d1 = 64, cls = scaleClasses(), face = new Path2D(), pa = new Path2D(), pb = new Path2D(), lon, lat, x, y, c;
@@ -1311,8 +1512,7 @@
       ctx.fillStyle = "#ffb02e"; ctx.font = "400 40px " + SANS; ctx.fillText(Math.floor(tl) + ":" + two(Math.floor((tl % 1) * 60)) + "   " + z.label, Wd / 2, TOP + 62);
       var body;
       if (!flatOn && !ovalOn) {
-        bezelRound(ctx, cx, cy, S / 2);
-        var plate = ctx.createRadialGradient(cx, cy, 0, cx, cy, S / 2); plate.addColorStop(0, "#0d2a4a"); plate.addColorStop(1, "#061424");
+        var plate = ctx.createRadialGradient(cx, cy, 0, cx, cy, S / 2); plate.addColorStop(0, L.ring ? "#0d1866" : "#0d2a4a"); plate.addColorStop(1, L.ring ? "#050b33" : "#061424");
         ctx.fillStyle = plate; ctx.beginPath(); ctx.arc(cx, cy, S / 2, 0, 6.2832); ctx.fill();
         var mpx = L.RM * 2 * k;
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(cur.lc * RAD); ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
@@ -1382,8 +1582,8 @@
     });
 
     var boot = function () { buildLayers(); paintMap(true); if (ovalOn) ovalResize(); else if (flatOn) flatResize(); clock.kick(); };
-    (opt.zod && !W ? ensureWheel() : Promise.resolve()).then(function () { boot(); loadTexture(); });
-    host.TCSunclock = { clock: clock, state: function () { return { place: place, opt: opt, layout: L, last: last }; }, setPlace: setPlace };
+    ((opt.zod || opt.hrs) && !W ? ensureWheel() : Promise.resolve()).then(function () { boot(); loadTexture(); });
+    host.TCSunclock = { clock: clock, state: function () { return { place: place, opt: opt, layout: L, last: last }; }, setPlace: setPlace, showBirth: showBirth };
   }
 
   window.TCSunclock = { mount: mount };

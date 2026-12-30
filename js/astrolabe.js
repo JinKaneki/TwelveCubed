@@ -7,7 +7,7 @@
                The map is fixed. The night side is shaded from the real height of the Sun above each point. The Sun and the Moon stand
                over the places where they are at the zenith. A pin marks the place whose houses are drawn.
      336-370   a 24-hour clock in UTC, 00 at the top and 12 at the bottom, the hours running clockwise, with an hour, a minute and a second hand
-     374-420   the zodiac, a thin ring in the element colours, with degree ticks at 1, 5 and 10 degrees
+     374-420   the zodiac: the twelve signs as see-through outlines in the colours of their elements (as on the My sky wheel), standing with their tops outwards, between thin lilac rings with degree ticks at 1, 5 and 10 degrees
      420-448   the houses of the pinned place (Placidus), numbered, with the Ascendant, Descendant, Midheaven and Imum Coeli
      452-500   the Sun, the Moon, the planets, Chiron and the True Node, on short leaders to their true degree
    The zodiac turns with the sky: the sign that is on the meridian of the pin (the Midheaven) points along the pin's meridian on the map.
@@ -30,8 +30,9 @@
   var RH1 = 448;                     // outer edge of the houses ring
   var RP = 478, RPB = 18;            // planet beads: centre radius, bead radius
   var SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
-  var TINT = ["rgba(255,77,98,0.16)", "rgba(217,177,74,0.15)", "rgba(76,203,208,0.14)", "rgba(100,117,255,0.18)"];   // fire earth air water
-  var ELCOL = ["#ff6a7c", "#e0bb55", "#58d2d6", "#8a97ff"];
+  var ELCOL = ["#ff6b6b", "#46d37a", "#f2e24a", "#7ab0ff"];       // fire, earth, air, water: the colours of the signs on the My sky wheel
+  var LIL = "177,188,217";                                          // the pale lilac of its ring lines (the same in css/daily.css)
+  var SG_FILL = 0.55, SG_SCALE = 0.44;                              // the signs: see-through colour inside, a strong line round it
   var BODIES = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto", "chiron", "node"];
   var NAMES = { sun: "Sun", moon: "Moon", mercury: "Mercury", venus: "Venus", mars: "Mars", jupiter: "Jupiter", saturn: "Saturn", uranus: "Uranus", neptune: "Neptune", pluto: "Pluto", chiron: "Chiron", node: "True Node" };
   var QUOTE = ["Man follows the earth.", "Earth follows the universe.", "The universe follows the Tao.", "The Tao follows only itself."];
@@ -260,7 +261,7 @@
 
     /* fixed rings */
     var gRing = el("g", { "class": "a-rings" }, svg);
-    el("circle", { r: 500, "class": "a-rim" }, gRing);
+    el("circle", { r: 497.5, "class": "a-rim" }, gRing);
     el("circle", { r: (RB0 + RB1) / 2, "class": "a-bezel", "stroke-width": RB1 - RB0 }, gRing);
     el("circle", { r: RB1, "class": "a-line" }, gRing); el("circle", { r: RB0, "class": "a-line" }, gRing);
     el("circle", { r: (RZ0 + RZ1) / 2, "class": "a-zband", "stroke-width": RZ1 - RZ0 }, gRing);
@@ -285,21 +286,20 @@
 
     /* the zodiac ring: tints, boundaries and ticks turn as one group */
     var gZod = el("g", { "class": "a-zod" }, svg);
-    var s, wedge = [];
-    for (s = 0; s < 12; s++) {
-      var a0 = s * 30, a1 = a0 + 30;
-      el("path", { d: "M" + P(RZ1, a0) + "A" + RZ1 + " " + RZ1 + " 0 0 0 " + P(RZ1, a1) + "L" + P(RZ0, a1) + "A" + RZ0 + " " + RZ0 + " 0 0 1 " + P(RZ0, a0) + "Z", fill: TINT[s % 4] }, gZod);
-    }
+    var s;
     var bnd = "", t1 = "", t5 = "", t10 = "", L;
     for (L = 0; L < 360; L++) {
       if (L % 30 === 0) { bnd += "M" + P(RZ0, L) + "L" + P(RZ1, L); continue; }
-      var ln = L % 10 === 0 ? 14 : L % 5 === 0 ? 10 : 6, sg = "M" + P(RZ1, L) + "L" + P(RZ1 - ln, L);
+      var ln = L % 10 === 0 ? 12 : L % 5 === 0 ? 9 : 5.5, sg = "M" + P(RZ1, L) + "L" + P(RZ1 - ln, L);
       if (L % 10 === 0) t10 += sg; else if (L % 5 === 0) t5 += sg; else t1 += sg;
     }
     el("path", { d: t1, "class": "a-d1" }, gZod); el("path", { d: t5, "class": "a-d5" }, gZod); el("path", { d: t10, "class": "a-d10" }, gZod); el("path", { d: bnd, "class": "a-bnd" }, gZod);
     var signEls = [];
-    for (s = 0; s < 12; s++) {
-      signEls.push(el("path", { d: GL[SIGNS[s]] || "", fill: ELCOL[s % 4], stroke: ELCOL[s % 4], "stroke-width": "3", "stroke-linejoin": "round" }, svg));
+    for (s = 0; s < 12; s++) {                                          // each sign: a dark halo, then the glyph in its element's colour, see-through inside, a strong line round it
+      var sgG = el("g", null, svg), sgD = GL[SIGNS[s]] || "";
+      el("path", { d: sgD, fill: "rgba(2,6,30,0.8)", stroke: "rgba(2,6,30,0.8)", "stroke-width": "11", "stroke-linejoin": "round" }, sgG);
+      el("path", { d: sgD, fill: ELCOL[s % 4], "fill-opacity": SG_FILL, stroke: ELCOL[s % 4], "stroke-width": "4.6", "stroke-linejoin": "round" }, sgG);
+      signEls.push(sgG);
     }
 
     /* the houses ring */
@@ -403,7 +403,7 @@
 
       /* zodiac */
       gZod.setAttribute("transform", "rotate(" + f2(-rho) + ")");
-      for (var s = 0; s < 12; s++) { var sp = pol((RZ0 + RZ1) / 2 - 2, at(s * 30 + 15)); signEls[s].setAttribute("transform", "translate(" + f2(sp[0]) + " " + f2(sp[1]) + ") scale(0.3) translate(-50 -50)"); }
+      for (var s = 0; s < 12; s++) { var sa = at(s * 30 + 15), sp = pol((RZ0 + RZ1) / 2, sa); signEls[s].setAttribute("transform", "translate(" + f2(sp[0]) + " " + f2(sp[1]) + ") rotate(" + f2(180 - sa) + ") scale(" + SG_SCALE + ") translate(-50 -50)"); }
 
       /* houses */
       gHouse.setAttribute("display", show.houses ? "" : "none");
@@ -591,7 +591,7 @@
       /* the clock: plate, map, night, then the instrument */
       var cx = PX + S / 2, cy = stageY + S / 2;
       var plate = ctx.createRadialGradient(cx, cy, 0, cx, cy, S / 2);
-      plate.addColorStop(0, "#0d2a4a"); plate.addColorStop(0.55, "#08203a"); plate.addColorStop(1, "#061424");
+      plate.addColorStop(0, "#0d1866"); plate.addColorStop(0.7, "#08104a"); plate.addColorStop(1, "#050b33");
       ctx.fillStyle = plate; ctx.beginPath(); ctx.arc(cx, cy, S / 2, 0, 6.2832); ctx.fill();
       ctx.strokeStyle = "rgba(201,165,90,0.6)"; ctx.lineWidth = 2; ctx.stroke();
       var mapPx = Math.round(S * 0.66), off = document.createElement("canvas"); off.width = mapPx; off.height = mapPx;

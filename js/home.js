@@ -42,6 +42,18 @@
   var sec = document.getElementById("sunclock"), TC = window.TC;
   if (!sec) return;
   var app = sec.querySelector("[data-sc-app]"), started = false, root = TC && TC.ROOT ? TC.ROOT : "";
+  /* "Sky at birth" (Find page, Saved people) brings the moment and place of a birth in the address: #birth={...}. The clock opens at once, paused at that moment. */
+  function birthFromHash() {
+    if (location.hash.indexOf("#birth=") !== 0) return null;
+    try {
+      var o = JSON.parse(decodeURIComponent(location.hash.slice(7)));
+      if (!o || typeof o.d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(o.d) || typeof o.z !== "string" || o.z.length > 80) return null;
+      if (o.t && !/^\d{1,2}:\d{2}$/.test(o.t)) return null;
+      if (o.p && !(isFinite(o.p.a) && isFinite(o.p.o) && Math.abs(o.p.a) <= 90 && Math.abs(o.p.o) <= 360 && typeof o.p.n === "string")) return null;
+      return { n: typeof o.n === "string" ? o.n.slice(0, 60) : "", d: o.d, t: o.t || "", z: o.z, p: o.p ? { n: o.p.n.slice(0, 160), a: +o.p.a, o: +o.p.o } : null };
+    } catch (e) { return null; }
+  }
+  var birth = birthFromHash();
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
@@ -62,12 +74,19 @@
     seq.reduce(function (p, src) { return p.then(function () { return loadScript(src); }); }, Promise.resolve()).then(function () {
       app.innerHTML = "";
       window.TCSunclock.mount(app);
+      if (birth && app.TCSunclock && app.TCSunclock.showBirth) {
+        app.TCSunclock.showBirth(birth);
+        try { history.replaceState(null, "", location.pathname + location.search + "#sunclock"); } catch (e) { /* file:// or a locked-down browser */ }
+        var go = function () { if (sec.scrollIntoView) sec.scrollIntoView(); };
+        go(); setTimeout(go, 500); setTimeout(go, 1500);
+      }
     }).catch(function () {
       started = false;
       app.innerHTML = '<p class="sc-wait">The Sun and Moon clock could not be loaded. Reload the page to try again.</p>';
     });
   }
-  if ("IntersectionObserver" in window) {
+  if (birth) start();
+  else if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (entries) {
       if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); start(); }
     }, { rootMargin: "600px 0px" });

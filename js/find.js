@@ -264,6 +264,7 @@
     h += '<div class="f-line f-actions"><h3>Keep this chart</h3><div class="act-row">' +
       '<label class="act-name">Name <input type="text" id="f-name" maxlength="60" autocomplete="off" placeholder="e.g. Me, or Mum" value="' + TC.esc(nameField) + '"></label>' +
       '<button type="button" class="act-btn" data-act="save">Save to my people</button>' +
+      (window.TCPeople && window.TCPeople.skyHref ? '<a class="act-btn act-sky" href="' + TC.esc(window.TCPeople.skyHref(personFromCalc(nameField))) + '" title="Open the Sun and Moon clock at the moment and place of this birth">Sky at birth</a>' : "") +
       '<button type="button" class="act-btn" data-act="card">Save as picture</button>' +
       '<button type="button" class="act-btn" data-act="print">Print or save as PDF</button></div>' +
       '<p class="hint act-status" role="status" data-act-status></p></div>';
@@ -305,6 +306,8 @@
       paintResult();
       return;
     }
+    var sk = ev.target.closest(".act-sky");
+    if (sk && calc && window.TCPeople && window.TCPeople.skyHref) { var nf = el.found.querySelector("#f-name"); sk.href = window.TCPeople.skyHref(personFromCalc(nf ? nf.value.trim() : "")); return; }
     var a = ev.target.closest("[data-act]");
     if (!a || !calc) return;
     var input = el.found.querySelector("#f-name"), nm = input ? input.value.trim() : "";

@@ -212,26 +212,26 @@
 }
 .astro-stage {
   position: relative; width: 100%; max-width: 46rem; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; cursor: crosshair;
-  background: radial-gradient(circle at 50% 50%, #0d2a4a 0%, #08203a 55%, #061424 100%);
+  background: radial-gradient(circle at 50% 50%, #0d1866 0%, #08104a 70%, #050b33 100%);
   box-shadow: 0 0 0 1px rgba(201, 165, 90, 0.6), 0 12px 30px rgba(0, 0, 0, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .astro-stage canvas { position: absolute; left: 17%; top: 17%; width: 66%; height: 66%; border-radius: 50%; display: block; }
 .astro-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .astro-stage text { font-family: var(--text); }
-.a-rim { fill: none; stroke: #c9a55a; stroke-width: 3; }
-.a-bezel { fill: none; stroke: #091d33; }
-.a-zband { fill: none; stroke: #07182b; }
-.a-hband { fill: none; stroke: #0a2340; }
-.a-line { fill: none; stroke: rgba(201, 165, 90, 0.85); stroke-width: 1.6; }
+.a-rim { fill: none; stroke: #ffd21f; stroke-width: 5; }                 /* the strong yellow outline, as on the Sun and Moon clock */
+.a-bezel { fill: none; stroke: #080f3a; }
+.a-zband { fill: none; stroke: #060c34; }
+.a-hband { fill: none; stroke: #0a1448; }
+.a-line { fill: none; stroke: rgba(177, 188, 217, 0.85); stroke-width: 1.3; }          /* the pale lilac of the My sky wheel */
 .a-hr { fill: #efe4c6; font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .a-hr-minor { font-size: 15px; font-weight: 400; fill: #b2a481; }
 .a-t5, .a-t15, .a-t60 { fill: none; }
-.a-t5 { stroke: rgba(239, 228, 198, 0.34); stroke-width: 1; } .a-t15 { stroke: rgba(239, 228, 198, 0.62); stroke-width: 1.3; } .a-t60 { stroke: #efe4c6; stroke-width: 2.2; }
+.a-t5 { stroke: rgba(255, 214, 40, 0.72); stroke-width: 1.2; } .a-t15 { stroke: rgba(255, 214, 40, 0.95); stroke-width: 1.8; } .a-t60 { stroke: #ffd21f; stroke-width: 2.6; }
 .a-d1, .a-d5, .a-d10, .a-bnd { fill: none; }
-.a-d1 { stroke: rgba(240, 226, 190, 0.5); stroke-width: 0.9; } .a-d5 { stroke: rgba(240, 226, 190, 0.8); stroke-width: 1.2; } .a-d10 { stroke: #f0e2be; stroke-width: 1.5; }
-.a-bnd { stroke: #c9a55a; stroke-width: 1.7; }
+.a-d1 { stroke: rgba(177, 188, 217, 0.55); stroke-width: 0.8; } .a-d5 { stroke: rgba(177, 188, 217, 0.8); stroke-width: 1; } .a-d10 { stroke: rgba(177, 188, 217, 0.95); stroke-width: 1.3; }
+.a-bnd { stroke: rgba(177, 188, 217, 0.85); stroke-width: 1.3; }
 .a-hnum { fill: #cfd8dc; font-size: 16px; font-weight: 600; }
-.a-cusp { fill: none; stroke: rgba(201, 165, 90, 0.65); stroke-width: 1.3; } .a-cusp-4 { stroke: #f0d089; stroke-width: 2.6; }
+.a-cusp { fill: none; stroke: rgba(177, 188, 217, 0.7); stroke-width: 1.2; } .a-cusp-4 { stroke: #f0d089; stroke-width: 2.6; }
 .a-ang rect { fill: #f0d089; } .a-ang text { fill: #0a1a2c; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
 .a-mc { stroke: #f0d089; stroke-width: 2; stroke-dasharray: 9 7; opacity: 0.9; } .a-ic { stroke: #f0d089; stroke-width: 1.6; stroke-dasharray: 5 9; opacity: 0.4; }
 .a-rays { fill: none; stroke: #ffd25a; stroke-width: 2.2; stroke-linecap: round; } .a-sunc { fill: #ffd25a; stroke: #fff4c4; stroke-width: 2; }

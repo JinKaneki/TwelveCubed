@@ -52,6 +52,12 @@
   function remove(id) { writeAll(readAll().filter(function (p) { return p.id !== id; })); changed(); }
 
   function esc(t) { return TC.esc(t); }
+  /* the address that opens the Sun and Moon clock (home page) at a birth: the moment and the place are carried in the address after the #, nothing is stored or sent */
+  function r4(v) { return Math.round(v * 10000) / 10000; }
+  function skyHref(p) {
+    var o = { n: String(p.name || "").slice(0, 60), d: p.date, t: p.time || "", z: p.tz, p: p.place ? { n: String(p.place.name).slice(0, 160), a: r4(p.place.lat), o: r4(p.place.lon) } : null };
+    return ((TC && TC.ROOT) || "") + "index.html#birth=" + encodeURIComponent(JSON.stringify(o));
+  }
   function when(p) {
     return p.date + (p.time ? " " + p.time : "") + (p.place ? " · " + p.place.name.split(",")[0] : "");
   }
@@ -76,6 +82,7 @@
         h += '<ul class="p-list">' + list.map(function (p) {
           return '<li><button type="button" class="p-open" data-id="' + esc(p.id) + '"><strong>' + esc(p.name) + '</strong><span class="p-when">' + esc(when(p)) +
             '</span><span class="p-signs">' + signsLine(p) + '</span></button>' +
+            '<a class="p-sky" href="' + esc(skyHref(p)) + '" title="Open the Sun and Moon clock at the moment and place of this birth"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M17.5 6.2a6.2 6.2 0 0 1 0 11.6a5 5 0 0 0 0-11.6z" fill="currentColor"/></svg><span>Sky at birth</span></a>' +
             '<button type="button" class="p-del" data-del="' + esc(p.id) + '" aria-label="Remove ' + esc(p.name) + ' from the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></li>';
         }).join("") + "</ul>";
       } else {
@@ -136,6 +143,7 @@
   window.TCPeople = {
     mount: mount, add: add, count: function () { return readAll().length; },
     list: readAll,                                            /* the saved people (used by My sky today) */
+    skyHref: skyHref,                                         /* the address that opens the Sun and Moon clock at a person's birth */
     onChange: function (f) { if (typeof f === "function") listeners.push(f); }
   };
 })();
