@@ -255,12 +255,118 @@
       (c.source ? " from " + c.source : "") + ".";
   }
 
+  /* ---------- "Which Rising fits?": a date and a place but no birth time. The whole day, one stretch for each Rising sign, with the portrait each would give ---------- */
+  function signIn(v, ms) {
+    if (v.kind === "exact") return v.sign;
+    var s = v.segments, i;
+    for (i = 0; i < s.length; i++) { if (ms < s[i].to) return s[i].sign; }
+    return s[s.length - 1].sign;
+  }
+  /* The day cut wherever the Rising, the Moon or the Sun changes sign; stretches under 90 seconds are folded into their neighbour. */
+  function dayStretches(r) {
+    var rs = r.rising.segments, t0 = rs[0].from, t1 = rs[rs.length - 1].to, pts = [], cut = [t0], rows = [], i;
+    ["sun", "moon", "rising"].forEach(function (k) {
+      if (r[k].kind === "range") r[k].segments.forEach(function (s) { pts.push(s.from, s.to); });
+    });
+    pts = pts.filter(function (t) { return t > t0 && t < t1; }).sort(function (a, b) { return a - b; });
+    pts.forEach(function (t) { if (t - cut[cut.length - 1] >= 90000 && t1 - t >= 90000) cut.push(t); });
+    cut.push(t1);
+    for (i = 0; i < cut.length - 1; i++) {
+      var mid = (cut[i] + cut[i + 1]) / 2, last = rows[rows.length - 1],
+        row = { from: cut[i], to: cut[i + 1], sun: signIn(r.sun, mid), moon: signIn(r.moon, mid), rising: signIn(r.rising, mid) };
+      if (last && last.sun === row.sun && last.moon === row.moon && last.rising === row.rising) last.to = row.to; else rows.push(row);
+    }
+    return { t0: t0, t1: t1, rows: rows };
+  }
+  function sunEvents(place, t0, t1) {
+    var ev = { rise: null, set: null };
+    try {
+      var A = window.Astronomy, ob = new A.Observer(place.lat, place.lon, 0), from = new Date(t0),
+        a = A.SearchRiseSet(A.Body.Sun, ob, 1, from, 1.05), b = A.SearchRiseSet(A.Body.Sun, ob, -1, from, 1.05);
+      if (a && a.date.getTime() < t1) ev.rise = a.date.getTime();
+      if (b && b.date.getTime() < t1) ev.set = b.date.getTime();
+    } catch (e) { /* no sunrise for this place: the daylight stripe is simply left out */ }
+    return ev;
+  }
+  function whichRising(c, r) {
+    var v = r.rising;
+    if (!v || v.kind !== "range" || v.segments.length < 2 || !c.place) return "";
+    var d = dayStretches(r), span = d.t1 - d.t0, ev = sunEvents(c.place, d.t0, d.t1), esc = TC.esc, tz = c.tz;
+    function clk(ms) { return Astro.clock(ms, tz); }
+    function endClk(ms) { return ms >= d.t1 ? "24:00" : clk(ms); }
+    function pct(ms) { return Math.max(0, Math.min(100, (ms - d.t0) / span * 100)); }
+    function lit(a, b) { return '<span class="fw-lit" style="left:' + pct(a).toFixed(2) + "%;width:" + (pct(b) - pct(a)).toFixed(2) + '%"></span>'; }
+
+    var segs = v.segments.map(function (s) {
+      var f = (s.to - s.from) / span;
+      return '<span class="fw-seg ' + TC.element(s.sign) + '" data-r="' + s.sign + '" style="flex-grow:' + Math.max(f * 1000, 1).toFixed(1) +
+        '" title="' + esc(s.sign + ", " + clk(s.from) + " to " + endClk(s.to)) + '">' + (f >= 0.05 ? TC.glyph(s.sign) : "") + "</span>";
+    }).join("");
+    var ticks = [0, 6, 12, 18, 24].map(function (h) {
+      var t = h === 0 ? d.t0 : h === 24 ? d.t1 : Astro.localToUtc(c.y, c.mo, c.d, h, 0, tz).ms;
+      return '<span style="left:' + pct(t).toFixed(2) + '%">' + (h < 10 ? "0" : "") + h + ":00</span>";
+    }).join("");
+    var grid = [6, 12, 18].map(function (h) {
+      return '<i style="left:' + pct(Astro.localToUtc(c.y, c.mo, c.d, h, 0, tz).ms).toFixed(2) + '%"></i>';
+    }).join("");
+    var day = "";
+    if (ev.rise != null || ev.set != null) {
+      if (ev.rise != null && ev.set != null && ev.set < ev.rise) day = lit(d.t0, ev.set) + lit(ev.rise, d.t1);
+      else day = lit(ev.rise != null ? ev.rise : d.t0, ev.set != null ? ev.set : d.t1);
+      day = '<div class="fw-day" aria-hidden="true">' + day + "</div>";
+    }
+    var said = v.segments.map(function (s, i) { return s.sign + (i === 0 ? " until " + clk(s.to) : " from " + clk(s.from)); }).join(", ");
+
+    var rows = d.rows.map(function (x) {
+      var t = TC.titleOf(x.sun, x.moon, x.rising), tags = [], body;
+      if (ev.rise != null && ev.rise >= x.from && ev.rise < x.to) tags.push("Sunrise " + clk(ev.rise));
+      if (ev.set != null && ev.set >= x.from && ev.set < x.to) tags.push("Sunset " + clk(ev.set));
+      if (r.moon.kind === "range" && r.moon.segments.length > 1) tags.push("Moon in " + x.moon);
+      if (r.sun.kind === "range" && r.sun.segments.length > 1) tags.push("Sun in " + x.sun);
+      if (t) {
+        body = '<a class="fw-title" href="' + TC.readHref(x.sun, x.moon, x.rising) + '">&ldquo;' + esc(t) + "&rdquo;</a>" +
+          '<span class="fw-ess">' + esc(TC.essenceOf(x.sun, x.moon, x.rising)) + "</span>";
+      } else {
+        var ps = [["Sun and Rising", "sun-rising", x.sun, x.rising], ["Moon and Rising", "moon-rising", x.moon, x.rising]].map(function (q) {
+          var pt = TC.pairOf(q[1], q[2], q[3])[0];
+          return pt ? '<a href="' + TC.pairHref(q[1], q[2], q[3]) + '">' + q[0] + "</a>, &ldquo;" + esc(pt) + "&rdquo;" : "";
+        }).filter(Boolean);
+        body = '<a class="fw-title fw-soon" href="' + TC.readHref(x.sun, x.moon, x.rising) + '">Still being written</a>' +
+          '<span class="fw-ess">' + (ps.length ? "Its parts can be read now: " + ps.join(" &middot; ") + "." : "Its page is open, with links to the parts.") + "</span>";
+      }
+      return '<li class="fw-row"><span class="fw-time">' + clk(x.from) + "&ndash;" + endClk(x.to) + "</span>" +
+        '<div class="fw-mid"><span class="fw-rise">' + TC.glyph(x.rising) + "<span>" + x.rising + " Rising</span>" +
+        tags.map(function (g) { return '<em class="fw-tag">' + esc(g) + "</em>"; }).join("") + "</span>" + body + "</div>" +
+        '<div class="fw-act"><button type="button" class="fw-pick" aria-pressed="false" aria-label="Use ' + esc(x.rising) + " Rising, " + clk(x.from) + " to " + endClk(x.to) +
+        '" data-s="' + x.sun + '" data-m="' + x.moon + '" data-r="' + x.rising + '">Use this one</button>' +
+        '<button type="button" class="fw-go">See your reading</button></div></li>';
+    }).join("");
+
+    function change(name, m) {
+      if (m.kind !== "range" || m.segments.length !== 2) return "";
+      return " The " + name + " moves from " + m.segments[0].sign + " to " + m.segments[1].sign + " at " + clk(m.segments[1].from) +
+        ", so the stretches after that have " + (/^A/.test(m.segments[1].sign) ? "an " : "a ") + m.segments[1].sign + " " + name + ".";
+    }
+    var hours = span / 3600000, notes = "";
+    if (Math.abs(hours - 24) > 0.02) notes += " The clocks changed on this day, so it runs " + (Math.round(hours * 100) / 100) + " hours.";
+    notes += change("Moon", r.moon) + change("Sun", r.sun);
+    var sunTxt = day ? " The gold stripe under the bar is daylight" + (ev.rise != null ? ", sunrise " + clk(ev.rise) : "") + (ev.set != null ? ", sunset " + clk(ev.set) : "") + "." : "";
+
+    return '<div class="f-line f-which"><h3>Which Rising fits?</h3>' +
+      '<p class="hint">You gave a date and a place but no birth time, so the Rising could be any of these. Here is the whole day' + (c.label ? " at " + esc(c.label) : "") +
+      ", in local clock time: one stretch for each Rising sign, and the portrait it would give you. If you know roughly when you were born, such as around sunrise, at noon or in the evening, pick the stretch that covers it.</p>" +
+      '<div class="fw-bar" role="img" aria-label="' + esc("The day from midnight to midnight, with the Rising sign in each stretch: " + said + ".") + '">' +
+      '<div class="fw-segs">' + segs + '</div><div class="fw-grid">' + grid + "</div>" + day + '<div class="fw-ticks">' + ticks + "</div></div>" +
+      '<ol class="fw-list">' + rows + "</ol>" +
+      '<p class="hint fw-notes">' + esc((sunTxt + notes).trim()) + " The Rising is worked out from the time and place, so it is only as good as the time you pick.</p></div>";
+  }
+
   function paintFound() {
     var c = calc.inp, r = calc.out;
     var h = '<p class="hint">' + TC.esc(assumptionLine(c)) + "</p>";
     c.notes.concat(r.notes).forEach(function (n) { h += '<p class="f-warn">' + TC.esc(n) + "</p>"; });
-    ["sun", "moon", "rising"].forEach(function (k) { h += lightBlock(k, r[k]); });
-    h += '<div class="f-line"><h3>Your reading</h3><div class="result found-result" aria-live="polite"></div></div>';
+    ["sun", "moon", "rising"].forEach(function (k) { h += lightBlock(k, r[k]); if (k === "rising") h += whichRising(c, r); });
+    h += '<div class="f-line" id="f-reading"><h3>Your reading</h3><div class="result found-result" aria-live="polite"></div></div>';
     h += '<div class="f-line f-actions"><h3>Keep this chart</h3><div class="act-row">' +
       '<label class="act-name">Name <input type="text" id="f-name" maxlength="60" autocomplete="off" placeholder="e.g. Me, or Mum" value="' + TC.esc(nameField) + '"></label>' +
       '<button type="button" class="act-btn" data-act="save">Save to my people</button>' +
@@ -277,6 +383,13 @@
     el.found.querySelectorAll(".chips button").forEach(function (b) {
       b.setAttribute("aria-pressed", chosen[b.getAttribute("data-light")] === b.getAttribute("data-sign") ? "true" : "false");
     });
+    el.found.querySelectorAll(".fw-pick").forEach(function (b) {
+      var on = chosen.sun === b.getAttribute("data-s") && chosen.moon === b.getAttribute("data-m") && chosen.rising === b.getAttribute("data-r");
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.textContent = on ? "Chosen" : "Use this one";
+      b.closest(".fw-row").classList.toggle("is-on", on);
+    });
+    el.found.querySelectorAll(".fw-seg").forEach(function (g) { g.classList.toggle("is-on", !!chosen.rising && g.getAttribute("data-r") === chosen.rising); });
     pushMySky();
   }
 
@@ -299,6 +412,17 @@
   }
 
   el.found.addEventListener("click", function (ev) {
+    var pk = ev.target.closest(".fw-pick");
+    if (pk) {
+      chosen.sun = pk.getAttribute("data-s"); chosen.moon = pk.getAttribute("data-m"); chosen.rising = pk.getAttribute("data-r");
+      paintResult();
+      return;
+    }
+    if (ev.target.closest(".fw-go")) {
+      var rd = el.found.querySelector("#f-reading"), calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (rd) rd.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+      return;
+    }
     var b = ev.target.closest(".chips button");
     if (b) {
       var k = b.getAttribute("data-light"), s = b.getAttribute("data-sign");

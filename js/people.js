@@ -54,9 +54,11 @@
   function esc(t) { return TC.esc(t); }
   /* the address that opens the Sun and Moon clock (home page) at a birth: the moment and the place are carried in the address after the #, nothing is stored or sent */
   function r4(v) { return Math.round(v * 10000) / 10000; }
+  function skyData(p) {
+    return { n: String(p.name || "").slice(0, 60), d: p.date, t: p.time || "", z: p.tz, p: p.place ? { n: String(p.place.name).slice(0, 160), a: r4(p.place.lat), o: r4(p.place.lon) } : null };
+  }
   function skyHref(p) {
-    var o = { n: String(p.name || "").slice(0, 60), d: p.date, t: p.time || "", z: p.tz, p: p.place ? { n: String(p.place.name).slice(0, 160), a: r4(p.place.lat), o: r4(p.place.lon) } : null };
-    return ((TC && TC.ROOT) || "") + "index.html#birth=" + encodeURIComponent(JSON.stringify(o));
+    return ((TC && TC.ROOT) || "") + "index.html#birth=" + encodeURIComponent(JSON.stringify(skyData(p)));
   }
   function when(p) {
     return p.date + (p.time ? " " + p.time : "") + (p.place ? " · " + p.place.name.split(",")[0] : "");
@@ -144,6 +146,7 @@
     mount: mount, add: add, count: function () { return readAll().length; },
     list: readAll,                                            /* the saved people (used by My sky today) */
     skyHref: skyHref,                                         /* the address that opens the Sun and Moon clock at a person's birth */
+    skyData: skyData,                                         /* the same birth as an object (home page: My sky today opens the clock on it without reloading) */
     onChange: function (f) { if (typeof f === "function") listeners.push(f); }
   };
 })();

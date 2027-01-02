@@ -44,6 +44,7 @@
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var GREENWICH = { name: "Greenwich, GB", lat: 51.48, lon: 0, tz: "Europe/London" };
 
+  function rnd(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   function norm(d) { d = d % 360; return d < 0 ? d + 360 : d; }
   function wrap180(d) { d = norm(d + 180) - 180; return d; }
   function two(n) { return (n < 10 ? "0" : "") + n; }
@@ -565,18 +566,41 @@
       clone.removeAttribute("aria-hidden"); clone.removeAttribute("focusable");
       return new XMLSerializer().serializeToString(clone);
     }
-    function buildPng(ms, done) {
+    /* the picture's night sky: the indigo of the site with the glow of the clock, the orange glow at the top, stars, a few bright ones with four points, and a gold frame with a diamond in each corner */
+  function paintSky(ctx, Wd, Ht, cx, cy, R) {
+    var g = ctx.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, "#0c1a74"); g.addColorStop(0.5, "#08104a"); g.addColorStop(1, "#040835");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, Wd, Ht);
+    var gl = ctx.createRadialGradient(cx, cy, R * 0.25, cx, cy, R * 1.7); gl.addColorStop(0, "rgba(74,104,236,0.46)"); gl.addColorStop(0.55, "rgba(44,64,180,0.17)"); gl.addColorStop(1, "rgba(8,16,74,0)");
+    ctx.fillStyle = gl; ctx.fillRect(0, 0, Wd, Ht);
+    var glow = ctx.createRadialGradient(Wd / 2, 0, 20, Wd / 2, 0, 1000);                     // the orange glow at the top (kept)
+    glow.addColorStop(0, "rgba(255,166,38,0.22)"); glow.addColorStop(1, "rgba(255,166,38,0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, Wd, Ht);
+    var rr = rnd(2031), i, tints = ["255,255,255", "205,222,255", "255,236,190"];
+    for (i = 0; i < 470; i++) {
+      var x = rr() * Wd, y = rr() * Ht, r = 0.5 + 1.7 * Math.pow(rr(), 3), al = 0.22 + 0.68 * rr(), tt = tints[Math.floor(rr() * 3)];
+      ctx.fillStyle = "rgba(" + tt + "," + al.toFixed(2) + ")"; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+    }
+    for (i = 0; i < 11; i++) {
+      var bx = 70 + rr() * (Wd - 140), by = 70 + rr() * (Ht - 140), bl = 9 + 11 * rr();
+      var bg = ctx.createRadialGradient(bx, by, 0, bx, by, bl); bg.addColorStop(0, "rgba(255,246,214,0.95)"); bg.addColorStop(1, "rgba(255,246,214,0)");
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, bl, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = "rgba(255,246,214,0.55)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bx - bl * 1.8, by); ctx.lineTo(bx + bl * 1.8, by); ctx.moveTo(bx, by - bl * 1.8); ctx.lineTo(bx, by + bl * 1.8); ctx.stroke();
+    }
+    var vg = ctx.createRadialGradient(Wd / 2, Ht / 2, Math.min(Wd, Ht) * 0.45, Wd / 2, Ht / 2, Math.max(Wd, Ht) * 0.78); vg.addColorStop(0, "rgba(0,0,16,0)"); vg.addColorStop(1, "rgba(0,0,16,0.5)");
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, Wd, Ht);
+    ctx.strokeStyle = "rgba(240,208,137,0.92)"; ctx.lineWidth = 3; ctx.strokeRect(20, 20, Wd - 40, Ht - 40);
+    ctx.strokeStyle = "rgba(240,208,137,0.42)"; ctx.lineWidth = 1.2; ctx.strokeRect(32, 32, Wd - 64, Ht - 64);
+    ctx.fillStyle = "rgba(240,208,137,0.95)";
+    [[20, 20], [Wd - 20, 20], [20, Ht - 20], [Wd - 20, Ht - 20]].forEach(function (c) { ctx.beginPath(); ctx.moveTo(c[0], c[1] - 11); ctx.lineTo(c[0] + 11, c[1]); ctx.lineTo(c[0], c[1] + 11); ctx.lineTo(c[0] - 11, c[1]); ctx.closePath(); ctx.fill(); });
+  }
+  function buildPng(ms, done) {
       var S = 1440, PX = 80, Wd = S + 2 * PX, TOP = 120;
       var serif = "Literata, Georgia, 'Times New Roman', serif", sans = "Arial, Helvetica, 'Liberation Sans', sans-serif";
       var u = utcParts(ms), dateTxt = DAYS_LONG[u.w] + " " + u.D + " " + MONTHS_LONG[u.M] + " " + u.Y, timeTxt = fmtTime(ms) + " UTC";
       var quoteY = TOP + 190, stageY = quoteY + QUOTE.length * 60 + 130, footY = stageY + S + 78, Ht = footY + 60;
       var cv = document.createElement("canvas"); cv.width = Wd; cv.height = Ht;
       var ctx = cv.getContext("2d");
-      ctx.fillStyle = "#061424"; ctx.fillRect(0, 0, Wd, Ht);
-      var glow = ctx.createRadialGradient(Wd / 2, 0, 20, Wd / 2, 0, 1000);
-      glow.addColorStop(0, "rgba(255,166,38,0.22)"); glow.addColorStop(1, "rgba(255,166,38,0)");
-      ctx.fillStyle = glow; ctx.fillRect(0, 0, Wd, Ht);
-      ctx.strokeStyle = "rgba(201,165,90,0.55)"; ctx.lineWidth = 2; ctx.strokeRect(24, 24, Wd - 48, Ht - 48);
+      paintSky(ctx, Wd, Ht, Wd / 2, stageY + S / 2, S / 2);
       ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#efe4c6"; ctx.font = "600 66px " + serif; ctx.fillText(dateTxt, Wd / 2, TOP);
       ctx.fillStyle = "#ffa31a"; ctx.font = "400 38px " + sans; ctx.fillText(timeTxt, Wd / 2, TOP + 58);
@@ -585,7 +609,7 @@
       QUOTE.forEach(function (ln, i) { ctx.fillText(ln, Wd / 2, quoteY + i * 60); });
       ctx.fillStyle = "#b9a878"; ctx.font = "400 22px " + sans;
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = "4px";
-      ctx.fillText("TAO TE CHING, 25  \u00b7  STEPHEN MITCHELL", Wd / 2, quoteY + QUOTE.length * 60 + 18);
+      ctx.fillText("TAO TE CHING, 25", Wd / 2, quoteY + QUOTE.length * 60 + 18);
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = "0px";
 
       /* the clock: plate, map, night, then the instrument */
@@ -605,7 +629,7 @@
       var img = new Image();
       img.onload = function () {
         ctx.drawImage(img, PX, stageY, S, S);
-        ctx.fillStyle = "#9aa9ba"; ctx.font = "400 26px " + sans; ctx.textAlign = "center";
+        ctx.fillStyle = "#c2cdf0"; ctx.font = "400 26px " + sans; ctx.textAlign = "center";
         ctx.fillText("©TwelveCubed · the celestial clock · pin: " + place.name, Wd / 2, footY);
         done(cv, ms);
       };

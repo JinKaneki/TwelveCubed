@@ -1,4 +1,23 @@
 /* Home page: the Dial with its result panel, and the sky section (loaded when it nears the screen). */
+
+/* One loader for the scripts the Sun and Moon clock and My sky today both need, so each is fetched once however the two sections start. */
+(function () {
+  "use strict";
+  var seen = {};
+  window.TCLoadOnce = function (src) {
+    if (seen[src]) return seen[src];
+    var root = window.TC && window.TC.ROOT ? window.TC.ROOT : "";
+    var p = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = root + src; s.onload = function () { resolve(); };
+      s.onerror = function () { delete seen[src]; reject(new Error("could not load " + src)); };
+      document.head.appendChild(s);
+    });
+    seen[src] = p;
+    return p;
+  };
+})();
+
 (function () {
   "use strict";
   var dial = document.getElementById("dial");
@@ -55,12 +74,21 @@
   }
   var birth = birthFromHash();
   function loadScript(src) {
+    if (window.TCLoadOnce) return window.TCLoadOnce(src);
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
       s.src = root + src; s.onload = function () { resolve(); }; s.onerror = function () { reject(new Error("could not load " + src)); };
       document.head.appendChild(s);
     });
   }
+  /* My sky today (just below) opens the clock on a saved person's birth without leaving the page */
+  window.TCHomeClock = {
+    showBirth: function (b) {
+      function go() { if (sec.scrollIntoView) sec.scrollIntoView(); }
+      if (app.TCSunclock && app.TCSunclock.showBirth) { app.TCSunclock.showBirth(b); go(); return; }
+      birth = b; start(); go(); setTimeout(go, 500); setTimeout(go, 1500);
+    }
+  };
   function start() {
     if (started) return;
     started = true;
@@ -91,5 +119,47 @@
       if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); start(); }
     }, { rootMargin: "600px 0px" });
     io.observe(sec);
+  } else start();
+})();
+
+/* My sky today, under the clock: today's sky laid over the people saved on this device (js/mysky.js, js/people.js, the sky engine); loaded as it comes near the screen. */
+(function () {
+  "use strict";
+  var slot = document.getElementById("mysky-slot"), TC = window.TC;
+  if (!slot || !TC || !window.TCLoadOnce) return;
+  var started = false, root = TC.ROOT || "";
+  var EMPTY = '<p class="ms-lede">Today&rsquo;s sky laid over your own Sun, Moon and Rising.</p>' +
+    '<p class="hint">Find your chart on the chart finder and press <em>Save to my people</em>. Its sign ring, the planets as they stand now and the lines where they touch your lights then appear here, and this page remembers them on this device only. Nothing is uploaded.</p>' +
+    '<p class="ms-go"><a class="act-btn" href="' + root + 'find.html">Find your chart</a></p>';
+  function start() {
+    if (started) return;
+    started = true;
+    var seq = [];
+    if (!window.Astronomy) seq.push("vendor/astronomy.browser.min.js");
+    if (!window.TCAstro) seq.push("js/astro.js");
+    if (!window.TC_CHIRON) seq.push("js/chiron.js");
+    if (!window.TCEphem) seq.push("js/ephem.js");
+    if (!window.TCPeople) seq.push("js/people.js");
+    if (!window.TCMySky) seq.push("js/mysky.js");
+    seq.reduce(function (p, src) { return p.then(function () { return window.TCLoadOnce(src); }); }, Promise.resolve()).then(function () {
+      slot.innerHTML = "";
+      window.TCMySky.mount({
+        into: slot,
+        empty: EMPTY,
+        onClock: function (person) {
+          var b = window.TCPeople && window.TCPeople.skyData ? window.TCPeople.skyData(person) : null;
+          if (b && window.TCHomeClock) window.TCHomeClock.showBirth(b);
+        }
+      });
+    }).catch(function () {
+      started = false;
+      slot.innerHTML = '<p class="ms-wait">My sky today could not be loaded. Reload the page to try again.</p>';
+    });
+  }
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); start(); }
+    }, { rootMargin: "700px 0px" });
+    io.observe(slot);
   } else start();
 })();

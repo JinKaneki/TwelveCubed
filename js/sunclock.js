@@ -14,6 +14,9 @@
      the rings     (optional) the zodiac, the houses of the pin and the planets, round a smaller map, as on the celestial clock of the RoTao page.
      sky at a birth    the Find page and Saved people open this clock paused at the moment and place of a birth (the home page address carries it: #birth=...); a notice above the clock says so and brings the reader back.
      full screen       the Full screen button (beside Round, Flat and Oval) fills the screen with the clock and the time, keeps the screen on (window.TCWake, js/theme.js) and has Dim and Close.
+   eclipses          Previous / Next eclipse jump the clock to the greatest eclipse of the next or the last solar or lunar eclipse (astronomy-engine finds them). The Moon's shadow is worked out from the true positions of the Sun and the Moon,
+                     point by point, and shaded on every view (the dark core where the Sun is covered completely), the gold line is the track of the central shadow, a ringed mark is its centre now, and in a lunar eclipse the Earth's shadow
+                     falls across the Moon. A slider walks through the eclipse; the card says what it looks like from the pin.
    planetary hours   the ruler of the day, the planet of the hour now and the 24 hours of the day under the clock, and (optional, round view) a ring of them round the dial.
    Dawn, sunrise, true noon, sunset, dusk, daylight and the Moon's rise and set are worked out for the pin (astronomy-engine). Nothing is sent anywhere. */
 (function () {
@@ -21,6 +24,8 @@
 
   var RAD = Math.PI / 180, DEG = 180 / Math.PI, NS = "http://www.w3.org/2000/svg";
   var COLAT = 150;                                   // degrees from the pole to the rim of the map: down to 60 degrees south
+  var SUN_ECL = 0.5;                                 // the Sun's own picture is dimmed during a solar eclipse, or its glow would hide the Moon's shadow beneath it
+  var AU_KM = 149597870.7, RE_KM = 6371, RS_KM = 695700, RMN_KM = 1737.4;          // an astronomical unit, the radii of the Earth, the Sun and the Moon
   var A = window.Astronomy, E = window.TCEphem, Astro = window.TCAstro, TZP = window.TC_TZPLACE || {}, GL = window.TC_GLYPHS || {};
   var reduce = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   var SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
@@ -136,7 +141,7 @@
     return moonSprite;
   }
   /* i: the phase angle (0 at the Full Moon, 180 at the New), chi: the direction of the Sun on the screen, radians (x to the right, y down) */
-  function paintMoon(cv, iDeg, chi) {
+  function paintMoon(cv, iDeg, chi, lec) {
     var S = moonInit(), m = S.m, ctx = cv.getContext("2d"), n = cv.width, off = (n - m) / 2, img = ctx.createImageData(m, m), d = img.data;
     var si = Math.sin(iDeg * RAD), lx = si * Math.cos(chi), ly = si * Math.sin(chi), lz = Math.cos(iDeg * RAD), k;
     for (k = 0; k < m * m; k++) {
@@ -146,14 +151,25 @@
       d[o] = Math.min(255, 236 * I + 7); d[o + 1] = Math.min(255, 232 * I + 10); d[o + 2] = Math.min(255, 224 * I + 18); d[o + 3] = al * 255;
     }
     ctx.clearRect(0, 0, n, n); ctx.putImageData(img, off, off);
+    if (lec) {                                                 // a lunar eclipse: the Earth's faint outer shadow, then its dark inner shadow (copper-red at its heart), drawn only over the disc
+      var rr = S.c, cx = lec.x * rr, cy = lec.y * rr, ru = lec.ru * rr, rp = lec.rp * rr, gr;
+      ctx.save(); ctx.globalCompositeOperation = "source-atop"; ctx.translate(n / 2, n / 2);
+      gr = ctx.createRadialGradient(cx, cy, ru * 0.92, cx, cy, rp); gr.addColorStop(0, "rgba(40,20,12,0.5)"); gr.addColorStop(1, "rgba(40,20,12,0)");
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, rp, 0, 6.2832); ctx.fill();
+      if (lec.mag > 0) {
+        gr = ctx.createRadialGradient(cx, cy, ru * 0.62, cx, cy, ru * 1.04); gr.addColorStop(0, "rgba(120,28,9,0.86)"); gr.addColorStop(0.78, "rgba(106,22,7,0.84)"); gr.addColorStop(1, "rgba(80,14,4,0.1)");
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, ru * 1.04, 0, 6.2832); ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   /* ================================================================= the sky at one instant */
   function sky(ms) {
     var d = new Date(ms), t = A.MakeTime(d), gast = A.SiderealTime(d) * 15, rot = A.Rotation_EQJ_EQD(t);
     function sub(vec) { var q = A.EquatorFromVector(A.RotateVector(rot, vec)); return { lat: q.dec, lon: wrap180(q.ra * 15 - gast) }; }
-    var sun = sub(A.GeoVector(A.Body.Sun, d, true)), moon = sub(A.GeoMoon(d));
-    return { ms: ms, sun: sun, moon: moon, sunLon: E.lonOf("sun", ms), moonLon: E.lonOf("moon", ms) };
+    var sv = A.GeoVector(A.Body.Sun, d, true), mv = A.GeoMoon(d), sun = sub(sv), moon = sub(mv);
+    return { ms: ms, sun: sun, moon: moon, sunLon: E.lonOf("sun", ms), moonLon: E.lonOf("moon", ms), sunKm: sv.Length() * AU_KM, moonKm: mv.Length() * AU_KM };
   }
   function altAz(lat, lon, sub) {                              // height and compass bearing of a body over a place
     var H = (lon - sub.lon) * RAD, p = lat * RAD, dl = sub.lat * RAD;
@@ -161,6 +177,89 @@
     var az = norm(Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(p) - Math.tan(dl) * Math.cos(p)) * DEG + 180);
     return { alt: alt, az: az };
   }
+
+  /* ================================================================= eclipses
+     The Moon's shadow on the Earth: with the Sun S and the Moon M as vectors from the middle of the Earth (km, turned to the frame of the map), the axis of the shadow is the line through M in the direction u = (M - S) / |M - S|.
+     For any point of the Earth the Sun and the Moon are seen at their true sizes and the share of the Sun's disc the Moon's disc covers is worked out (two circles on the sky); only points near the axis are looked at.
+     The Earth's shadow on the Moon: the Moon's distance from the middle of the shadow is set against the size of the shadow at the Moon (the umbra and the penumbra). */
+  var EC_COS = Math.cos(1.9 * RAD), EC_R2 = 4300 * 4300;
+  function efVec(lat, lon, km) { var cl = Math.cos(lat * RAD); return [km * cl * Math.cos(lon * RAD), km * cl * Math.sin(lon * RAD), km * Math.sin(lat * RAD)]; }
+  function ecAt(sk, lon0) {                                    // the Moon's shadow at this instant (points measured from the meridian lon0), or null when the Sun and the Moon are far apart
+    var s = sk.sun, m = sk.moon;
+    if (Math.sin(s.lat * RAD) * Math.sin(m.lat * RAD) + Math.cos(s.lat * RAD) * Math.cos(m.lat * RAD) * Math.cos((s.lon - m.lon) * RAD) < EC_COS) return null;
+    var S = efVec(s.lat, s.lon - lon0, sk.sunKm), M = efVec(m.lat, m.lon - lon0, sk.moonKm);
+    var ux = M[0] - S[0], uy = M[1] - S[1], uz = M[2] - S[2], D = Math.sqrt(ux * ux + uy * uy + uz * uz);
+    ux /= D; uy /= D; uz /= D;
+    var b = M[0] * ux + M[1] * uy + M[2] * uz, c = [M[0] - b * ux, M[1] - b * uy, M[2] - b * uz], g2 = c[0] * c[0] + c[1] * c[1] + c[2] * c[2], hit = null;
+    if (g2 < RE_KM * RE_KM) {                                  // the axis meets the Earth: where, and how wide the dark core is there (negative: the Moon is too small to cover the Sun)
+      var t = -b - Math.sqrt(RE_KM * RE_KM - g2), px = M[0] + t * ux, py = M[1] + t * uy, pz = M[2] + t * uz;
+      hit = { lat: Math.asin(Math.max(-1, Math.min(1, pz / RE_KM))) * DEG, lon: wrap180(Math.atan2(py, px) * DEG + lon0), rU: RMN_KM - t * (RS_KM - RMN_KM) / D };
+    }
+    return { S: S, M: M, u: [ux, uy, uz], c: c, g: Math.sqrt(g2), hit: hit, key: sk.moon.lat.toFixed(2) + "," + sk.moon.lon.toFixed(2) };
+  }
+  function ecObs(ec, sp, cp, cl, sl) {                         // the share (0 to 1) of the Sun's disc covered by the Moon, seen from the point of the Earth with sine of latitude sp, cosine cp and cosine and sine of longitude cl, sl
+    var px = cp * cl, py = cp * sl, pz = sp, u = ec.u, dp = px * u[0] + py * u[1] + pz * u[2];
+    var qx = RE_KM * (px - dp * u[0]) - ec.c[0], qy = RE_KM * (py - dp * u[1]) - ec.c[1], qz = RE_KM * (pz - dp * u[2]) - ec.c[2];
+    if (qx * qx + qy * qy + qz * qz > EC_R2) return 0;         // too far from the axis to see anything
+    var X = RE_KM * px, Y = RE_KM * py, Z = RE_KM * pz;
+    var sx = ec.S[0] - X, sy = ec.S[1] - Y, sz = ec.S[2] - Z, rs = Math.sqrt(sx * sx + sy * sy + sz * sz);
+    if ((px * sx + py * sy + pz * sz) / rs < -0.012) return 0;  // the Sun is below the horizon
+    var mx = ec.M[0] - X, my = ec.M[1] - Y, mz = ec.M[2] - Z, rm = Math.sqrt(mx * mx + my * my + mz * mz);
+    var as = RS_KM / rs, am = RMN_KM / rm, cd = (sx * mx + sy * my + sz * mz) / (rs * rm), d = cd >= 1 ? 0 : Math.acos(cd);
+    if (d >= as + am) return 0;
+    if (d <= Math.abs(as - am)) return am >= as ? 1 : am * am / (as * as);
+    var a2 = as * as, b2 = am * am;
+    return Math.min(1, (a2 * Math.acos((d * d + a2 - b2) / (2 * d * as)) + b2 * Math.acos((d * d + b2 - a2) / (2 * d * am)) - 0.5 * Math.sqrt((-d + as + am) * (d + as - am) * (d - as + am) * (d + as + am))) / (Math.PI * a2));
+  }
+  function ecAlpha(o) { return o >= 0.995 ? 240 : Math.round(255 * 0.74 * Math.pow(o, 0.5)); }    // how dark the ground is where a share o of the Sun is covered
+  function lunarEc(sk) {                                       // the Earth's shadow on the Moon: where it lies on the Moon's disc (in Moon radii), how big it is, and how deep the Moon is in it (umbral magnitude, penumbral magnitude)
+    var s = sk.sun, m = sk.moon, cd = Math.sin(s.lat * RAD) * Math.sin(m.lat * RAD) + Math.cos(s.lat * RAD) * Math.cos(m.lat * RAD) * Math.cos((s.lon - m.lon) * RAD);
+    if (cd > -EC_COS) return null;
+    var th = Math.acos(Math.max(-1, Math.min(1, -cd))), dm = sk.moonKm, ds = sk.sunKm;
+    var pm = Math.asin(RE_KM / dm), ps = Math.asin(RE_KM / ds), ss = Math.asin(RS_KM / ds), sm = Math.asin(RMN_KM / dm);
+    var ru = (pm + ps - ss) * 1.02, rp = (pm + ps + ss) * 1.02, pmag = (rp + sm - th) / (2 * sm);       // 1.02: the Earth's air makes its shadow a little wider
+    if (pmag <= 0) return null;
+    var dl = wrap180(sk.moonLon - sk.sunLon - 180) * RAD, db = A.EclipticGeoMoon(new Date(sk.ms)).lat * RAD;
+    return { x: dl / sm, y: db / sm, ru: ru / sm, rp: rp / sm, mag: (ru + sm - th) / (2 * sm), pmag: pmag, key: Math.round(dl / sm * 30) + "," + Math.round(db / sm * 30) };
+  }
+  function ecTrackEls(parent, w1, w2) {                        // the gold track of the central shadow, on a dark underline
+    var g = el("g", { "class": "sc-ect" }, parent);
+    return { g: g, base: el("path", { fill: "none", stroke: "rgba(0,0,0,0.6)", "stroke-width": w1, "stroke-linecap": "round", "stroke-linejoin": "round" }, g), line: el("path", { fill: "none", stroke: "#ffd23f", "stroke-width": w2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g) };
+  }
+  function ecPathD(segs, proj, brk) {
+    var d = "";
+    segs.forEach(function (seg) {
+      var prev = null;
+      seg.forEach(function (pt) {
+        var p = proj(pt[0], pt[1]);
+        if (!p) { prev = null; return; }
+        d += (prev && !brk(prev, p) ? "L" : "M") + f2(p[0]) + " " + f2(p[1]); prev = p;
+      });
+    });
+    return d;
+  }
+  var EC_KIND = { total: "Total", annular: "Annular", partial: "Partial", penumbral: "Penumbral" };
+  function ecName(e) { return (EC_KIND[e.kind] || e.kind) + " " + e.body + " eclipse"; }
+  function ecMake(body, e) {
+    var r = { body: body, kind: e.kind, peak: e.peak.date.getTime(), obsc: e.obscuration };
+    if (body === "solar") { r.lat = e.latitude; r.lon = e.longitude; r.dist = e.distance; r.win = 200; }
+    else { r.sdPen = e.sd_penum; r.sdPart = e.sd_partial; r.sdTot = e.sd_total; r.win = Math.ceil(e.sd_penum) + 12; }
+    r.id = body + r.peak; return r;
+  }
+  function ecFrom(ms, dir, body) {                             // the next (dir 1) or the previous (dir -1) eclipse of a kind whose greatest moment lies beyond ms; null if none is found
+    var DAY_MS = 86400000, lim = 90000, e, prev = null, guard = 0, nxt = function (x) { return body === "solar" ? A.NextGlobalSolarEclipse(x.peak) : A.NextLunarEclipse(x.peak); };
+    try {
+      if (dir > 0) {
+        e = body === "solar" ? A.SearchGlobalSolarEclipse(new Date(ms - 2 * DAY_MS)) : A.SearchLunarEclipse(new Date(ms - 2 * DAY_MS));
+        while (e && e.peak.date.getTime() <= ms + lim && guard++ < 8) e = nxt(e);
+        return e ? ecMake(body, e) : null;
+      }
+      e = body === "solar" ? A.SearchGlobalSolarEclipse(new Date(ms - 420 * DAY_MS)) : A.SearchLunarEclipse(new Date(ms - 420 * DAY_MS));
+      while (e && e.peak.date.getTime() < ms - lim && guard++ < 14) { prev = e; e = nxt(e); }
+      return prev ? ecMake(body, prev) : null;
+    } catch (err) { return null; }
+  }
+  function ecNear(ms, dir) { var a = ecFrom(ms, dir, "solar"), b = ecFrom(ms, dir, "lunar"); return !a ? b : !b ? a : (dir > 0 ? (a.peak <= b.peak ? a : b) : (a.peak >= b.peak ? a : b)); }
 
   /* ================================================================= the night (a small canvas, smoothed by the browser) */
   var NB = 480, shade = null;
@@ -184,7 +283,7 @@
     shade = { sphi: sphi, cphi: cphi, slam: slam, clam: clam, inside: inside, soft: soft, bands: bands, img: null };
     return shade;
   }
-  function drawShade(cv, sun, moon, illum, twi) {
+  function drawShade(cv, sun, moon, illum, twi, ec) {
     var S = shadeInit(), ctx = cv.getContext("2d");
     if (!S.img) S.img = ctx.createImageData(NB, NB);
     var data = S.img.data, sd = Math.sin(sun.lat * RAD), cd = Math.cos(sun.lat * RAD), cl = Math.cos(sun.lon * RAD), sl = Math.sin(sun.lon * RAD), n = NB * NB, k;
@@ -193,7 +292,10 @@
       var o = k * 4;
       if (!S.inside[k]) { data[o + 3] = 0; continue; }
       var alt = S.sphi[k] * sd + S.cphi[k] * cd * (S.clam[k] * cl + S.slam[k] * sl);
-      if (alt >= 0) { data[o + 3] = 0; continue; }
+      if (alt >= 0) {
+        if (ec) { var eo = ecObs(ec, S.sphi[k], S.cphi[k], S.clam[k], S.slam[k]); if (eo > 0.004) { data[o] = 0; data[o + 1] = 0; data[o + 2] = 0; data[o + 3] = ecAlpha(eo); continue; } }
+        data[o + 3] = 0; continue;
+      }
       var a = lut[(-alt * 1023) | 0], ma = S.sphi[k] * md + S.cphi[k] * mc * (S.clam[k] * mcl + S.slam[k] * msl), ml = ma > 0 ? mk * Math.pow(ma, 0.7) : 0;
       data[o] = 2 + 46 * ml; data[o + 1] = 7 + 66 * ml; data[o + 2] = 24 + 100 * ml; data[o + 3] = a * (1 - 0.8 * ml);
     }
@@ -202,7 +304,7 @@
 
   /* the same night on the flat map: one value for every half degree, the map centred on the longitude lcDeg */
   var NBW = 720, NBH = 360, shadeF = null;
-  function drawShadeFlat(cv, lcDeg, sun, moon, illum, twi) {
+  function drawShadeFlat(cv, lcDeg, sun, moon, illum, twi, ec) {
     var S = shadeInit(), ctx = cv.getContext("2d"), i, j;
     if (!shadeF) {
       shadeF = { img: ctx.createImageData(NBW, NBH), sp: new Float32Array(NBH), cp: new Float32Array(NBH), sl: new Float32Array(NBW), cl: new Float32Array(NBW), lc: null };
@@ -216,7 +318,10 @@
       var sp = F.sp[j], cp = F.cp[j];
       for (i = 0; i < NBW; i++) {
         var o = (j * NBW + i) * 4, alt = sp * sd + cp * cd * (F.cl[i] * cl + F.sl[i] * sl);
-        if (alt >= 0) { data[o + 3] = 0; continue; }
+        if (alt >= 0) {
+          if (ec) { var eo = ecObs(ec, sp, cp, F.cl[i], F.sl[i]); if (eo > 0.004) { data[o] = 0; data[o + 1] = 0; data[o + 2] = 0; data[o + 3] = ecAlpha(eo); continue; } }
+          data[o + 3] = 0; continue;
+        }
         var a = lut[(-alt * 1023) | 0], ma = sp * md + cp * mc * (F.cl[i] * mcl + F.sl[i] * msl), ml = ma > 0 ? mk * Math.pow(ma, 0.7) : 0;
         data[o] = 2 + 46 * ml; data[o + 1] = 7 + 66 * ml; data[o + 2] = 24 + 100 * ml; data[o + 3] = a * (1 - 0.8 * ml);
       }
@@ -238,7 +343,7 @@
   }
   /* the same night on the oval: the same 720 x 360 grid as the flat map, laid over the oval; the angles of every cell are worked out once */
   var shadeO = null;
-  function drawShadeOval(cv, lcDeg, sun, moon, illum, twi) {
+  function drawShadeOval(cv, lcDeg, sun, moon, illum, twi, ec) {
     var S = shadeInit(), ctx = cv.getContext("2d"), n = NBW * NBH, i, j, k;
     if (!shadeO) {
       shadeO = { img: ctx.createImageData(NBW, NBH), sp: new Float32Array(n), cp: new Float32Array(n), sl: new Float32Array(n), cl: new Float32Array(n), ins: new Uint8Array(n) };
@@ -253,7 +358,10 @@
       var o = k * 4;
       if (!F.ins[k]) { data[o + 3] = 0; continue; }
       var alt = F.sp[k] * sd + F.cp[k] * cd * (F.cl[k] * cs - F.sl[k] * ss);
-      if (alt >= 0) { data[o + 3] = 0; continue; }
+      if (alt >= 0) {
+        if (ec) { var eo = ecObs(ec, F.sp[k], F.cp[k], F.cl[k], F.sl[k]); if (eo > 0.004) { data[o] = 0; data[o + 1] = 0; data[o + 2] = 0; data[o + 3] = ecAlpha(eo); continue; } }
+        data[o + 3] = 0; continue;
+      }
       var a = lut[(-alt * 1023) | 0], ma = F.sp[k] * md + F.cp[k] * mc * (F.cl[k] * cm - F.sl[k] * sm), ml = ma > 0 ? mk * Math.pow(ma, 0.7) : 0;
       data[o] = 2 + 46 * ml; data[o + 1] = 7 + 66 * ml; data[o + 2] = 24 + 100 * ml; data[o + 3] = a * (1 - 0.8 * ml);
     }
@@ -279,7 +387,7 @@
       return t ? { name: t[0] + ", " + t[1], lat: t[3], lon: t[4], tz: tz } : GREENWICH;
     })();
     function flag(k, dflt) { var v = store("tc_sc_" + k); return v === null || v === undefined ? dflt : v === "1"; }
-    var opt = { grid: flag("grid", true), twi: flag("twi", true), trk: flag("trk", false), zod: flag("zod", false), hou: flag("hou", true), pla: flag("pla", true), utc: flag("utc", false), hrs: flag("hrs", false) };
+    var opt = { grid: flag("grid", true), twi: flag("twi", true), trk: flag("trk", false), zod: flag("zod", false), hou: flag("hou", true), pla: flag("pla", true), utc: flag("utc", false), hrs: flag("hrs", false), ecl: flag("ecl", true) };
     var viewSaved = store("tc_sc_view"), flatOn = viewSaved === "flat", ovalOn = viewSaved === "oval";
     var clock = { base: Date.now(), perf: performance.now(), speed: 1, playing: true, subs: [], raf: 0, dirty: true };
     clock.now = function () { return clock.playing ? clock.base + (performance.now() - clock.perf) * clock.speed : clock.base; };
@@ -333,7 +441,9 @@
       full: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
       eye: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
       dim: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/></svg>',
-      close: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+      close: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+      prev: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>',
+      next: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>'
     };
     host.innerHTML =
       '<div class="sc-fsbar" data-fs-bar hidden><span class="sc-fsttl">Sun and Moon clock</span><button type="button" class="sc-b sc-txt" data-fs-awake aria-pressed="false">' + IC.eye + '<span>Keep screen on</span></button><button type="button" class="sc-b sc-txt" data-fs-dim aria-pressed="false">' + IC.dim + '<span>Dim</span></button><button type="button" class="sc-b sc-txt sc-fsx" data-fs-close aria-label="Close full screen">' + IC.close + '<span>Close</span></button><span class="sc-fsnote" data-fs-note role="status" aria-live="polite"></span></div>' +
@@ -365,6 +475,12 @@
       '<div class="sc-now" data-now-read></div>' +
       '<div class="sc-ph" data-ph><span class="sc-lab">Planetary hours</span><p class="sc-phnow" data-ph-now></p><div class="sc-phs" data-ph-strip aria-hidden="true"></div>' +
       '<details class="sc-phd"><summary>All 24 hours</summary><div class="sc-phl" data-ph-list></div></details></div>' +
+      '<div class="sc-ecl" data-ecl><span class="sc-lab">Eclipses</span>' +
+      '<div class="sc-row"><button type="button" class="sc-b sc-txt" data-ecl-prev>' + IC.prev + '<span>Previous eclipse</span></button><button type="button" class="sc-b sc-txt" data-ecl-next><span>Next eclipse</span>' + IC.next + '</button></div>' +
+      '<p class="sc-ecl-soon" data-ecl-soon></p>' +
+      '<div class="sc-ecl-card" data-ecl-card hidden><div class="sc-ecl-h"><p class="sc-ecl-t" data-ecl-title></p><button type="button" class="sc-b sc-txt sc-ecl-x" data-ecl-clear aria-label="Clear the eclipse" title="Clear the eclipse">' + IC.close + '</button></div>' +
+      '<div class="sc-ecl-body" data-ecl-body aria-live="polite"></div>' +
+      '<div class="sc-ecl-play"><label class="sc-lab" for="' + uid + '-ecsl">Watch it happen</label><input id="' + uid + '-ecsl" class="sc-ecl-sl" type="range" min="-200" max="200" step="1" value="0" data-ecl-sl><div class="sc-ecl-slr"><span class="sc-ecl-sll" data-ecl-sll></span><button type="button" class="sc-b sc-txt" data-ecl-great>Greatest eclipse</button></div></div></div></div>' +
       '<div class="sc-ctl" role="group" aria-label="Clock controls">' +
       '<div class="sc-row"><button type="button" class="sc-b" data-slow aria-label="Slower" title="Slower">' + IC.minus + '</button><button type="button" class="sc-b sc-play" data-play aria-label="Pause" title="Pause or play">' + IC.pause + '</button>' +
       '<button type="button" class="sc-b" data-fast aria-label="Faster" title="Faster">' + IC.plus + '</button><button type="button" class="sc-b sc-txt" data-live title="Back to the real time">Now</button><span class="sc-speed" data-speed></span></div>' +
@@ -372,7 +488,7 @@
       '<button type="button" class="sc-b" data-here aria-label="Use my location" title="Use my location">' + IC.loc + '</button></div>' +
       '<details class="sc-more"><summary>Show, step and jump</summary><div class="sc-more-body">' +
       '<fieldset class="sc-show"><legend class="sc-lab">Show</legend>' +
-      '<label><input type="checkbox" data-opt="grid"> Map grid</label><label><input type="checkbox" data-opt="twi"> Twilight bands</label><label><input type="checkbox" data-opt="trk"> Day paths of the Sun and Moon</label>' +
+      '<label><input type="checkbox" data-opt="grid"> Map grid</label><label><input type="checkbox" data-opt="twi"> Twilight bands</label><label><input type="checkbox" data-opt="trk"> Day paths of the Sun and Moon</label><label><input type="checkbox" data-opt="ecl"> Eclipse shadow and track</label>' +
       '<label class="sc-rounds"><input type="checkbox" data-opt="zod"> Zodiac ring</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="hou"> Houses and angles</label><label class="sc-sub sc-rounds"><input type="checkbox" data-opt="pla"> Planets</label><label class="sc-rounds"><input type="checkbox" data-opt="hrs"> Planetary hours ring</label>' +
       '<label><input type="checkbox" data-opt="utc"> Read the dial in UTC</label></fieldset>' +
       '<div class="sc-block"><span class="sc-lab">Step</span><div class="sc-row sc-steps"><button type="button" class="sc-b sc-txt" data-step="-86400000">&minus;1 day</button><button type="button" class="sc-b sc-txt" data-step="-3600000">&minus;1 h</button><button type="button" class="sc-b sc-txt" data-step="3600000">+1 h</button><button type="button" class="sc-b sc-txt" data-step="86400000">+1 day</button></div></div>' +
@@ -390,6 +506,7 @@
       '<p><b>Planetary hours</b> are the old way of dividing the day: the time from sunrise to sunset is cut into twelve equal hours, and the time from sunset to the next sunrise into twelve more, so the hours are long by day in summer and long by night in winter. The first hour of each day belongs to the planet the day is named for (Sunday the Sun, Monday the Moon, Tuesday Mars, Wednesday Mercury, Thursday Jupiter, Friday Venus, Saturday Saturn), and the hours after it follow the old order of the planets: Saturn, Jupiter, Mars, the Sun, Venus, Mercury, the Moon, and round again. Under Show, <b>Planetary hours ring</b> draws the hours round the round dial.</p>' +
       '<p><b>Sky at a birth</b>: on the chart finder, <b>Sky at birth</b> (and the same button beside each saved person) opens this clock paused at the moment and place of that birth, with the pin on the birth place. A notice above the clock says whose birth it is; <b>Back to now</b> returns to the real time and to your own pin. Nothing about the birth is sent anywhere: it travels in the address of the page.</p>' +
       '<p><b>Full screen</b>, the button beside Round, Flat and Oval, fills the screen with the clock and puts the time, the date and the place with it, like a desk or bedside clock. The screen is kept on while it is open (if the browser allows it; battery saver often refuses), <b>Dim</b> darkens everything for the night, and <b>Close</b> (or Esc) brings the page back. Taps on the map do nothing there, so the pin cannot be moved by accident.</p>' +
+      '<p><b>Eclipses</b>: <b>Next eclipse</b> and <b>Previous eclipse</b> (under the planetary hours) jump the clock to the greatest moment of the next or the last solar or lunar eclipse, paused, and a card says what kind it is and what it looks like from the pin. In a <b>solar eclipse</b> the Moon&rsquo;s shadow is worked out from the true places and distances of the Sun and the Moon and drawn on the map: the soft dark patch is the partial eclipse, the dark core is where the Sun is covered completely, the gold line is the track of the middle of the shadow across the Earth, and the ringed mark is where that middle is now. If the Moon is too far away to cover the Sun, the core is smaller than the Sun&rsquo;s disc and a bright ring is left (an annular eclipse). In a <b>lunar eclipse</b> the Earth&rsquo;s shadow falls across the Moon on the map: a faint outer shadow, then a dark inner one that turns the Moon copper-red when she is inside it; every place where she is above the horizon sees it. The slider walks through the eclipse, and the time can also be run with the buttons above. Under Show, <b>Eclipse shadow and track</b> switches the drawing off.</p>' +
       '<p><b>The zodiac ring</b>, switched on under Show, brings back the celestial clock&rsquo;s outer rings (the zodiac, the houses of the pin and the planets) round a smaller map. Everything is worked out in your browser; nothing is sent anywhere.</p>' +
       '<p><b>The flat map</b> (Flat, above the clock) shows the same Earth as an ordinary world map, centred on the middle meridian of the pin&rsquo;s time zone. The ruler along the top is the dial opened out: the gold marker stands at the clock time, and each number is where the Sun stands at that hour. As the day goes on the Sun walks west, to the left. The small clock in the corner has the three hands.</p>' +
       '<p><b>The oval map</b> (Oval) is the same Earth on an egg-shaped world map, with the middle meridian of the pin&rsquo;s time zone down the centre. The hours stand on the equator, 12 in the middle, 24 at the left edge and 0 at the right; the curved lines are the hour meridians, and the dashed gold one is where the Sun stands at the clock time. A map this shape keeps the sizes of the lands true but bends their shapes towards the edges. The small clock sits in the corner.</p>' +
@@ -408,6 +525,7 @@
     var L = null, W = window.TCWheel || null, wheelLoading = null;
     var gGeo, gParallel, gTrack, gSunPath, gMoonPath, gStatic, gZod, signEls = [], gHouse, cuspPath, anglePath, numEls = [], angEls = {}, gPl, plEls = {}, mcLine, icLine, gPin, pinRing, pinDot, pinTxt, gHands, hHour, hMin, hSec, hubs;
     var staticKey = "", gHrs = null, hrsKey = "", YEL = "#ffd21f";
+    var gEclT = null, gEclM = null, curEc = null, curLec = null, curEcKey = "", ecSel = null;
     var defsOver;
 
     function layout() {
@@ -445,6 +563,7 @@
       gSunPath = el("circle", { fill: "none", stroke: "rgba(255,214,96,0.8)", "stroke-width": "2", "stroke-dasharray": "2 9", "stroke-linecap": "round", display: "none" }, gGeo);
       gMoonPath = el("circle", { fill: "none", stroke: "rgba(214,228,255,0.8)", "stroke-width": "2", "stroke-dasharray": "2 9", "stroke-linecap": "round", display: "none" }, gGeo);
       gParallel = el("circle", { fill: "none", stroke: "rgba(255,200,64,0.78)", "stroke-width": "1.8" }, gGeo);
+      gEclT = ecTrackEls(gGeo, 5.6, 2.8); cur.ecr = "";
       var rim0 = L.RM;
       el("circle", { r: rim0, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "2.2" }, under);
 
@@ -536,6 +655,8 @@
       pinRing = el("circle", { r: 11, fill: "rgba(255,200,64,0.22)", stroke: "#ffc840", "stroke-width": "2.2" }, gPin);
       pinDot = el("circle", { r: 4, fill: "#ffc840" }, gPin);
       pinTxt = el("text", { x: 15, y: -10, fill: "#fff", "font-size": sm ? 26 : 19, "font-weight": 600, "font-family": SANS, "paint-order": "stroke", stroke: "rgba(4,12,24,0.9)", "stroke-width": "4.5", "stroke-linejoin": "round" }, gPin);
+      gEclM = el("g", { display: "none" }, over);                // where the middle of the Moon's shadow is now: a gold ring round a dark dot
+      el("circle", { r: 13, fill: "rgba(0,0,0,0.28)", stroke: "#ffd23f", "stroke-width": "2.6" }, gEclM); el("circle", { r: 4.2, fill: "#000", stroke: "#fff", "stroke-width": "1.2" }, gEclM);
       defsOver = el("defs", null, over);
       var gh = el("linearGradient", { id: uid + "-gh", x1: 0, y1: 1, x2: 0, y2: 0 }, defsOver);
       el("stop", { offset: "0", "stop-color": "#ffd23f", "stop-opacity": "0.62" }, gh); el("stop", { offset: "0.5", "stop-color": "#ffd23f", "stop-opacity": "0.26" }, gh); el("stop", { offset: "1", "stop-color": "#ffd23f", "stop-opacity": "0.04" }, gh);
@@ -793,6 +914,7 @@
       fe.sunPath = el("line", { x1: 0, x2: W, fill: "none", stroke: "rgba(255,214,96,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
       fe.moonPath = el("line", { x1: 0, x2: W, fill: "none", stroke: "rgba(214,228,255,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
       fe.par = el("line", { x1: 0, x2: W, stroke: "rgba(255,200,64,0.8)", "stroke-width": "2.2" }, gg);
+      fe.ecT = ecTrackEls(gg, 7, 3.6); cur.ecf = "";
 
       /* over: the two rulers, the frame, the pin, the hour marker and the small clock */
       var go = el("g", null, fOver);
@@ -836,7 +958,7 @@
     }
 
     /* the Sun and the Moon drawn on the flat map: ctx with the map's top-left corner at (ox, oy), k pixels to a unit of the 2000-unit width; a body near an edge is drawn again on the other side */
-    function flatSprites(ctx, k, ox, oy, sk, lc, illum) {
+    function flatSprites(ctx, k, ox, oy, sk, lc, illum, ec) {
       var s = small() ? 2.3 : 1.55;
       function at(lon, lat, fn, half) {
         var x = fx(lon, lc), y = fy(lat) - FRT, w = half * 2 * s * k;
@@ -852,7 +974,11 @@
         ctx.fillStyle = rg; ctx.fillRect(X - w / 2, Y - w / 2, w, w);
         ctx.drawImage(cvMoon, X - w / 2, Y - w / 2, w, w);
       }, MOON_HALF);
-      at(sk.sun.lon, sk.sun.lat, function (X, Y, w) { ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); }, SUN_HALF);
+      at(sk.sun.lon, sk.sun.lat, function (X, Y, w) { ctx.globalAlpha = ec ? SUN_ECL : 1; ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); ctx.globalAlpha = 1; }, SUN_HALF);
+      if (ec && ec.hit) at(ec.hit.lon, ec.hit.lat, function (X, Y, w) {
+        ctx.beginPath(); ctx.arc(X, Y, w / 2, 0, 6.2832); ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fill(); ctx.lineWidth = Math.max(1.5, w * 0.09); ctx.strokeStyle = "#ffd23f"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(X, Y, w * 0.16, 0, 6.2832); ctx.fillStyle = "#000"; ctx.fill(); ctx.lineWidth = Math.max(1, w * 0.04); ctx.strokeStyle = "#fff"; ctx.stroke();
+      }, 12);
       ctx.restore();
     }
 
@@ -862,13 +988,14 @@
       if (key !== fS.key || !fe.pin) { buildFlat(lc); fS.key = key; force = true; }
       cur.flc = lc;
       if (fS.mapLc !== lc) paintFlatMap(true);
-      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi + "," + lc;
-      if (skey !== fS.sKey || force) { fS.sKey = skey; drawShadeFlat(cvFShade, lc, sk.sun, sk.moon, illum, opt.twi); }
+      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi + "," + lc + curEcKey;
+      if (skey !== fS.sKey || force) { fS.sKey = skey; drawShadeFlat(cvFShade, lc, sk.sun, sk.moon, illum, opt.twi, curEc); }
       var dx = wrap180(sk.sun.lon - sk.moon.lon) / 360 * W, dy = (sk.moon.lat - sk.sun.lat) / 180 * MH, chi = Math.atan2(dy, dx);
-      var iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD)))), mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5);
-      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi); }
+      var iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD)))), mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5) + (curLec ? "," + curLec.key : "");
+      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi, curLec); }
       var sprKey = skey + "|" + mk + "|" + cvFS.width + "|" + small();
-      if (sprKey !== fS.sprKey || force) { fS.sprKey = sprKey; var c2 = cvFS.getContext("2d"); c2.clearRect(0, 0, cvFS.width, cvFS.height); flatSprites(c2, cvFS.width / W, 0, 0, sk, lc, illum); }
+      if (sprKey !== fS.sprKey || force) { fS.sprKey = sprKey; var c2 = cvFS.getContext("2d"); c2.clearRect(0, 0, cvFS.width, cvFS.height); flatSprites(c2, cvFS.width / W, 0, 0, sk, lc, illum, curEc); }
+      ecPaintTrack("f", lc);
       var px = fx(place.lon, lc), py = fy(place.lat), right = px > W - 360;
       fe.pin.setAttribute("transform", "translate(" + f2(px) + " " + f2(py) + ")");
       fe.pinTxt.setAttribute("text-anchor", right ? "end" : "start"); fe.pinTxt.setAttribute("x", right ? -22 : 22); fe.pinTxt.textContent = place.name;
@@ -967,6 +1094,7 @@
       oe.sunPath = el("path", { fill: "none", stroke: "rgba(255,214,96,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
       oe.moonPath = el("path", { fill: "none", stroke: "rgba(214,228,255,0.85)", "stroke-width": "3", "stroke-dasharray": "3 14", "stroke-linecap": "round", display: "none" }, gg);
       oe.par = el("path", { fill: "none", stroke: "rgba(255,200,64,0.8)", "stroke-width": "2.2" }, gg);
+      oe.ecT = ecTrackEls(gg, 7, 3.6); cur.eco = "";
       var pw = sm ? 84 : 46, ph = sm ? 62 : 34, fs = sm ? 44 : 25, gp = el("g", null, oUnder);
       go = el("g", null, oOver);
       el("ellipse", { cx: OW / 2, cy: OH / 2, rx: OW / 2 - 1.5, ry: OH / 2 - 1.5, fill: "none", stroke: "rgba(201,165,90,0.9)", "stroke-width": "3" }, go);
@@ -992,7 +1120,7 @@
     }
 
     /* the Sun and the Moon drawn on the oval: ctx with the oval's top-left corner at (ox, oy), k pixels to a unit of the 2000-unit width; a body near the left or right edge is drawn again on the other side */
-    function ovalSprites(ctx, k, ox, oy, sk, lc, illum) {
+    function ovalSprites(ctx, k, ox, oy, sk, lc, illum, ec) {
       var s = small() ? 2.3 : 1.55;
       function at(lat, lon, fn, half) {
         var dl = wrap180(lon - lc), p = ham(lat, dl), w = half * 2 * s * k, shifts = [0];
@@ -1006,7 +1134,11 @@
         ctx.fillStyle = rg; ctx.fillRect(X - w / 2, Y - w / 2, w, w);
         ctx.drawImage(cvMoon, X - w / 2, Y - w / 2, w, w);
       }, MOON_HALF);
-      at(sk.sun.lat, sk.sun.lon, function (X, Y, w) { ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); }, SUN_HALF);
+      at(sk.sun.lat, sk.sun.lon, function (X, Y, w) { ctx.globalAlpha = ec ? SUN_ECL : 1; ctx.drawImage(cvSunD, X - w / 2, Y - w / 2, w, w); ctx.globalAlpha = 1; }, SUN_HALF);
+      if (ec && ec.hit) at(ec.hit.lat, ec.hit.lon, function (X, Y, w) {
+        ctx.beginPath(); ctx.arc(X, Y, w / 2, 0, 6.2832); ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fill(); ctx.lineWidth = Math.max(1.5, w * 0.09); ctx.strokeStyle = "#ffd23f"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(X, Y, w * 0.16, 0, 6.2832); ctx.fillStyle = "#000"; ctx.fill(); ctx.lineWidth = Math.max(1, w * 0.04); ctx.strokeStyle = "#fff"; ctx.stroke();
+      }, 12);
       ctx.restore();
     }
 
@@ -1015,14 +1147,15 @@
       if (key !== oS.key || !oe.pin) { buildOval(lc); oS.key = key; force = true; cur.otrackKey = ""; cur.oparKey = ""; }
       cur.olc = lc;
       if (oS.mapLc !== lc) paintOvalMap(true);
-      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi + "," + lc;
-      if (skey !== oS.sKey || force) { oS.sKey = skey; drawShadeOval(cvOShade, lc, sk.sun, sk.moon, illum, opt.twi); }
+      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi + "," + lc + curEcKey;
+      if (skey !== oS.sKey || force) { oS.sKey = skey; drawShadeOval(cvOShade, lc, sk.sun, sk.moon, illum, opt.twi, curEc); }
       var pm = ham(sk.moon.lat, wrap180(sk.moon.lon - lc)), ps = ham(sk.sun.lat, wrap180(sk.sun.lon - lc)), dx = ps[0] - pm[0], dy = ps[1] - pm[1];
       if (Math.abs(dx) > OW / 2) dx += (dx > 0 ? -1 : 1) * OW * Math.cos(sk.sun.lat * RAD);      // the Sun and the Moon on opposite edges: the Sun's copy on the near side
-      var chi = Math.atan2(dy, dx), iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD)))), mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5);
-      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi); }
+      var chi = Math.atan2(dy, dx), iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD)))), mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5) + (curLec ? "," + curLec.key : "");
+      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi, curLec); }
       var sprKey = skey + "|" + mk + "|" + cvOS.width + "|" + small();
-      if (sprKey !== oS.sprKey || force) { oS.sprKey = sprKey; var c2 = cvOS.getContext("2d"); c2.clearRect(0, 0, cvOS.width, cvOS.height); ovalSprites(c2, cvOS.width / OW, 0, 0, sk, lc, illum); }
+      if (sprKey !== oS.sprKey || force) { oS.sprKey = sprKey; var c2 = cvOS.getContext("2d"); c2.clearRect(0, 0, cvOS.width, cvOS.height); ovalSprites(c2, cvOS.width / OW, 0, 0, sk, lc, illum, curEc); }
+      ecPaintTrack("o", lc);
       var pp = ham(place.lat, wrap180(place.lon - lc)), half = OW / 2 * Math.sqrt(Math.max(0, 1 - Math.pow((pp[1] - OH / 2) / (OH / 2), 2))), right = pp[0] + (small() ? 520 : 380) > OW / 2 + half;
       oe.pin.setAttribute("transform", "translate(" + f2(pp[0]) + " " + f2(pp[1]) + ")");
       oe.pinTxt.setAttribute("text-anchor", right ? "end" : "start"); oe.pinTxt.setAttribute("x", right ? -22 : 22); oe.pinTxt.textContent = place.name;
@@ -1042,7 +1175,7 @@
     }
 
     /* ----- per-instant drawing ----- */
-    var cur = { lc: null, sunKey: "", moonKey: "", sp: "", phase: "", text: 0, aria: -1, pl: null, planetsAt: 0, retro: {}, evKey: "", read: {}, trackKey: "" };
+    var cur = { lc: null, sunKey: "", moonKey: "", sp: "", phase: "", text: 0, aria: -1, pl: null, planetsAt: 0, retro: {}, evKey: "", read: {}, trackKey: "", ecr: "", ecf: "", eco: "", ecs: 0, sunOp: "" };
     var readNodes = { clock: q("[data-clock]"), date: q("[data-date]"), placename: q("[data-placename]"), zone: q("[data-zone]"), status: q("[data-status]"), ev: q("[data-ev]"), bar: q("[data-bar]"), barNow: q("[data-bar-now]"), nowRead: q("[data-now-read]"), play: q("[data-play]"), speed: q("[data-speed]"), when: q("[data-when]"), saveLab: q("[data-save-lab]"), phNow: q("[data-ph-now]"), phStrip: q("[data-ph-strip]"), phList: q("[data-ph-list]"), birth: q("[data-birth]"), birthT: q("[data-birth-t]"), birthReset: q("[data-birth-reset]"), birthBack: q("[data-birth-back]") };
     function setText(key, node, txt) { if (cur.read[key] !== txt) { cur.read[key] = txt; node.textContent = txt; } }
     function setHTML(key, node, html) { if (cur.read[key] !== html) { cur.read[key] = html; node.innerHTML = html; } }
@@ -1066,24 +1199,31 @@
       var flat = flatOn, oval = ovalOn;
       if (!flat && !oval && buildLayers()) { force = true; cur.lc = null; cur.sunKey = ""; cur.moonKey = ""; cur.trackKey = ""; }
       var sk = sky(ms), z = zoneAt(ms), lc = z.off * 15, RM = flat || oval ? 0 : L.RM, i;
-      var psi = norm(sk.moonLon - sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
+      var psi = norm(sk.moonLon - sk.sunLon), illum0 = (1 - Math.cos(psi * RAD)) / 2;
       var tl = (((ms / 3600000 + z.off) % 24) + 24) % 24, mins = (tl % 1) * 60, secs = (mins % 1) * 60;
       if (reduce) secs = Math.floor(secs);
+      curEc = opt.ecl ? ecAt(sk, oval ? lc : 0) : null; curLec = opt.ecl ? lunarEc(sk) : null; curEcKey = curEc ? "|E" + curEc.key : "";
+      var illum = curLec && curLec.mag > 0 ? illum0 * (1 - 0.8 * Math.min(1, curLec.mag)) : illum0;        // inside the Earth's shadow the Moon gives much less light
       if (flat) flatDraw(ms, sk, z, lc, psi, illum, tl, mins, secs, force);
       else if (oval) ovalDraw(ms, sk, z, lc, psi, illum, tl, mins, secs, force);
       else {
       if (cur.lc !== lc) { cur.lc = lc; mapWrap.style.transform = "translate(-50%,-50%) rotate(" + f2(lc) + "deg)"; gGeo.setAttribute("transform", "rotate(" + f2(lc) + ")"); }
 
       /* the night, only when the Sun or the Moon has moved enough to show */
-      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi;
-      if (skey !== cur.sunKey || force) { cur.sunKey = skey; drawShade(cvShade, sk.sun, sk.moon, illum, opt.twi); }
+      var skey = sk.sun.lat.toFixed(2) + "," + sk.sun.lon.toFixed(2) + "," + sk.moon.lat.toFixed(1) + "," + sk.moon.lon.toFixed(1) + "," + illum.toFixed(2) + "," + opt.twi + curEcKey;
+      if (skey !== cur.sunKey || force) { cur.sunKey = skey; drawShade(cvShade, sk.sun, sk.moon, illum, opt.twi, curEc); }
 
       /* the Sun and the Moon over the map */
       var sp = pol(rOf(sk.sun.lat), sk.sun.lon - lc), mp = pol(rOf(sk.moon.lat), sk.moon.lon - lc);
       place2(sunEl, sp[0], sp[1]); place2(moonEl, mp[0], mp[1]);
       var chi = Math.atan2(sp[1] - mp[1], sp[0] - mp[0]), iDeg = DEG * Math.acos(Math.max(-1, Math.min(1, -Math.cos(psi * RAD))));
-      var mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5);
-      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi); moonEl.style.setProperty("--lit", illum.toFixed(2)); }
+      var mk = Math.round(iDeg * 3) + "," + Math.round(chi * DEG * 1.5) + (curLec ? "," + curLec.key : "");
+      if (mk !== cur.moonKey || force) { cur.moonKey = mk; paintMoon(cvMoon, iDeg, chi, curLec); moonEl.style.setProperty("--lit", illum.toFixed(2)); }
+      if (gEclM) {                                                // the middle of the Moon's shadow
+        if (curEc && curEc.hit) { var ep = pol(rOf(curEc.hit.lat), curEc.hit.lon - lc); setT(gEclM, ep[0], ep[1]); gEclM.setAttribute("display", ""); } else gEclM.setAttribute("display", "none");
+      }
+      var so = curEc ? String(SUN_ECL) : ""; if (cur.sunOp !== so) { cur.sunOp = so; sunEl.style.opacity = so; }
+      ecPaintTrack("r", 0);
 
       /* the pin, its parallel, and the paths of the Sun and the Moon */
       var pp = pol(rOf(place.lat), place.lon - lc);
@@ -1180,7 +1320,7 @@
         var phase = E.PHASES[(psi < 1.5 || psi > 358.5) ? 0 : Math.floor(((psi + 22.5) % 360) / 45)];
         function above(a) { return a.alt > -0.833 ? Math.round(a.alt) + "° high, " + COMPASS[Math.round(a.az / 22.5) % 16] : Math.abs(Math.round(a.alt)) + "° below the horizon"; }
         var nowh = '<p class="sc-line"><b>Sun</b> over ' + latText(sk.sun.lat) + " " + lonText(sk.sun.lon) + " &middot; at the pin " + above(ob) + "</p>" +
-          '<p class="sc-line"><b>Moon</b> ' + phase + ", " + Math.round(illum * 100) + "% lit &middot; over " + latText(sk.moon.lat) + " " + lonText(sk.moon.lon) + " &middot; at the pin " + above(mo) + "</p>" +
+          '<p class="sc-line"><b>Moon</b> ' + phase + ", " + Math.round(illum0 * 100) + "% lit &middot; over " + latText(sk.moon.lat) + " " + lonText(sk.moon.lon) + " &middot; at the pin " + above(mo) + "</p>" +
           '<p class="sc-line sc-moonev"><b>Moonrise</b> ' + (ev.moonrise !== null ? hm(ev.moonrise, offAt(ev.moonrise)) : "&ndash;") + " &middot; <b>Moonset</b> " + (ev.moonset !== null ? hm(ev.moonset, offAt(ev.moonset)) : "&ndash;") + "</p>" +
           '<p class="sc-line sc-signs">Sun in ' + signText(sk.sunLon) + " &middot; Moon in " + signText(sk.moonLon) + "</p>";
         setHTML("nowread", readNodes.nowRead, nowh);
@@ -1193,9 +1333,10 @@
         var lab = "Sun and Moon clock. " + DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + ", " + lh + ":" + two(lm) + " in " + place.name + ". The Sun is over " + latText(sk.sun.lat) + " " + lonText(sk.sun.lon) + ", the Moon over " + latText(sk.moon.lat) + " " + lonText(sk.moon.lon) + ".";
         stage.setAttribute("aria-label", lab); flatEl.setAttribute("aria-label", lab); ovalEl.setAttribute("aria-label", lab);
       }
-      last.ms = ms; last.sk = sk;
+      last.ms = ms; last.sk = sk; last.ill = illum;
+      if (ecSel && performance.now() - cur.ecs > 200) { cur.ecs = performance.now(); ecSyncSlider(ms); }
     }
-    var last = { ms: -1, sk: null };
+    var last = { ms: -1, sk: null, ill: null };
 
     /* ----- controls ----- */
     function speedIndex() { for (var i = 0; i < SPEEDS.length; i++) if (SPEEDS[i][0] === Math.abs(clock.speed)) return i; return 0; }
@@ -1231,6 +1372,95 @@
       if (t) clock.set(t);
     });
 
+    /* ----- eclipses: Previous / Next jump to the greatest eclipse, the card says what it is and what it looks like from the pin, the slider walks through it ----- */
+    var ecN = { soon: q("[data-ecl-soon]"), card: q("[data-ecl-card]"), title: q("[data-ecl-title]"), body: q("[data-ecl-body]"), sl: q("[data-ecl-sl]"), sll: q("[data-ecl-sll]") };
+    function ecDate(t) { var d = new Date(t + offAt(t) * 3600000); return DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(); }
+    function ecClock(t, secs) { var d = new Date(t + offAt(t) * 3600000); return d.getUTCHours() + ":" + two(d.getUTCMinutes()) + (secs ? ":" + two(d.getUTCSeconds()) : ""); }
+    function ecBuildTrack(e) {                                  // the line the middle of the shadow draws across the Earth (a central eclipse only), one point every 90 seconds
+      var seg = null, t;
+      e.track = [];
+      if (e.body !== "solar") return;
+      for (t = e.peak - e.win * 60000; t <= e.peak + e.win * 60000; t += 90000) {
+        var h = ecAt(sky(t), 0), p = h && h.hit;
+        if (p) { if (!seg) { seg = []; e.track.push(seg); } seg.push([p.lat, p.lon]); } else seg = null;
+      }
+    }
+    function ecPaintTrack(which, lc) {
+      var hold = which === "r" ? gEclT : which === "f" ? fe.ecT : oe.ecT;
+      if (!hold) return;
+      var on = ecSel && opt.ecl && ecSel.track && ecSel.track.length, key = (on ? ecSel.id : "") + "|" + lc, d = "";
+      if (cur["ec" + which] === key) return;
+      cur["ec" + which] = key;
+      if (on) {
+        if (which === "r") d = ecPathD(ecSel.track, function (la, lo) { return la < -59.5 ? null : pol(rOf(la), lo); }, function () { return false; });
+        else if (which === "f") d = ecPathD(ecSel.track, function (la, lo) { return [fx(lo, lc), fy(la)]; }, function (a, b) { return Math.abs(a[0] - b[0]) > 400; });
+        else d = ecPathD(ecSel.track, function (la, lo) { return ham(la, wrap180(lo - lc)); }, function (a, b) { return Math.abs(a[0] - b[0]) > 400; });
+      }
+      hold.base.setAttribute("d", d); hold.line.setAttribute("d", d);
+    }
+    function ecPaintCard() {
+      var e = ecSel, h = [], pn = esc(place.name), sp = function (a, b) { return ecClock(e.peak - a * 60000) + " to " + ecClock(e.peak + b * 60000); };
+      if (!e) return;
+      ecN.title.textContent = ecName(e) + " \u00b7 " + ecDate(e.peak);
+      h.push('<p class="sc-ecl-l"><b>Greatest eclipse</b> ' + ecClock(e.peak) + " (" + hm(e.peak, 0) + " UTC)" + (e.body === "solar" && typeof e.lat === "number" && isFinite(e.lat) ? ", over " + latText(e.lat) + " " + lonText(e.lon) : "") + ". Times are on the clock&rsquo;s zone: " + esc(zoneAt(e.peak).label) + ".</p>");
+      if (e.body === "solar") {
+        h.push('<p class="sc-ecl-l">' + (e.kind === "total" ? "The Moon covers the whole Sun along the gold line (a narrow path); the soft dark patch round it sees a partial eclipse."
+          : e.kind === "annular" ? "The Moon is too far away to cover the whole Sun, so a bright ring is left along the gold line (" + Math.round((e.obsc || 0) * 100) + "% of the Sun covered at most); the soft dark patch round it sees a partial eclipse."
+          : "The middle of the Moon&rsquo;s shadow passes " + Math.max(0, Math.round((e.dist || 0) - RE_KM)).toLocaleString("en-GB") + " km beyond the edge of the Earth, so nowhere sees the Sun covered completely: only a partial eclipse, in the dark patch.") + "</p>");
+        var L = null;
+        try { var L0 = A.SearchLocalSolarEclipse(new Date(e.peak - 2 * 86400000), new A.Observer(place.lat, place.lon, 0)); if (L0 && Math.abs(L0.peak.time.date.getTime() - e.peak) < 86400000) L = L0; } catch (err) { L = null; }
+        if (!L) h.push('<p class="sc-ecl-l"><b>At ' + pn + '</b>: not seen from here.</p>');
+        else {
+          var pk = L.peak, pt = pk.time.date.getTime(), up = pk.altitude > 0, bg = L.partial_begin, en = L.partial_end, kd = L.kind;
+          h.push('<p class="sc-ecl-l"><b>At ' + pn + '</b>: ' + (kd === "partial" ? "a partial eclipse" : kd === "total" ? "a total eclipse" : "an annular eclipse") + ", " + Math.round(L.obscuration * 100) + "% of the Sun covered at " + ecClock(pt) + (up ? " (the Sun " + Math.round(pk.altitude) + "&deg; high)" : ", when the Sun is below the horizon (not seen then)") +
+            ". It begins " + ecClock(bg.time.date.getTime()) + (bg.altitude < 0 ? " (Sun below the horizon)" : "") + " and ends " + ecClock(en.time.date.getTime()) + (en.altitude < 0 ? " (Sun below the horizon)" : "") + ".</p>");
+          if (L.total_begin && L.total_end) { var t1 = L.total_begin.time.date.getTime(), t2 = L.total_end.time.date.getTime(), dd = Math.round((t2 - t1) / 1000); h.push('<p class="sc-ecl-l"><b>' + (kd === "total" ? "Totality" : "The ring") + "</b> " + ecClock(t1, true) + " to " + ecClock(t2, true) + " (" + Math.floor(dd / 60) + " min " + two(dd % 60) + " s).</p>"); }
+        }
+      } else {
+        h.push('<p class="sc-ecl-l">' + (e.kind === "total" ? "The whole Moon passes into the dark inner shadow of the Earth and turns copper-red."
+          : e.kind === "partial" ? "Part of the Moon passes into the dark inner shadow of the Earth: a dark bite is seen on her."
+          : "The Moon passes only through the faint outer shadow of the Earth, so the dimming is slight and hard to see.") + " It is seen from every place where the Moon is above the horizon.</p>");
+        h.push('<p class="sc-ecl-l"><b>Outer shadow</b> ' + sp(e.sdPen, e.sdPen) + (e.sdPart > 0 ? "<br><b>Part in the dark shadow</b> " + sp(e.sdPart, e.sdPart) : "") + (e.sdTot > 0 ? "<br><b>All in the dark shadow</b> " + sp(e.sdTot, e.sdTot) : "") + "</p>");
+        var aa = altAz(place.lat, place.lon, sky(e.peak).moon);
+        h.push('<p class="sc-ecl-l"><b>At ' + pn + '</b>: ' + (aa.alt > 0 ? "the Moon is " + Math.round(aa.alt) + "&deg; high at the greatest eclipse." : "the Moon is below the horizon at the greatest eclipse (it is seen from the other side of the Earth).") + "</p>");
+      }
+      ecN.body.innerHTML = h.join("");
+    }
+    function ecSyncSlider(ms) {
+      var e = ecSel;
+      if (!e) return;
+      var off = Math.round((ms - e.peak) / 60000), a = Math.abs(off);
+      if (document.activeElement !== ecN.sl) ecN.sl.value = Math.max(-e.win, Math.min(e.win, off));
+      setText("ecsl", ecN.sll, a <= e.win ? (off === 0 ? "At the greatest eclipse" : Math.floor(a / 60) + " h " + two(a % 60) + " min " + (off < 0 ? "before" : "after") + " the greatest eclipse") : (off < 0 ? "Before this eclipse" : "After this eclipse"));
+    }
+    function ecShow(e) {
+      ecSel = e; ecBuildTrack(e);
+      ecN.sl.min = -e.win; ecN.sl.max = e.win;
+      ecN.card.hidden = false; ecN.soon.hidden = true;
+      ecPaintCard();
+      clock.set(e.peak); clock.pause();
+      cur.ecr = cur.ecf = cur.eco = ""; cur.ecs = 0; cur.read.ecsl = "";
+      ecSyncSlider(e.peak); clock.kick();
+    }
+    function ecGo(dir) {
+      var base = clock.now(), e;
+      if (ecSel && Math.abs(base - ecSel.peak) <= ecSel.win * 60000) base = ecSel.peak;
+      e = ecNear(base, dir);
+      if (e) ecShow(e); else { ecN.soon.hidden = false; ecN.soon.textContent = "No eclipse found in that direction."; }
+    }
+    function ecSoon() {
+      var t = Date.now(), e = ecNear(t, 1), dd;
+      if (!e || ecSel) return;
+      dd = Math.round((e.peak - t) / 86400000);
+      ecN.soon.innerHTML = "Next: <b>" + ecName(e) + "</b>, " + ecDate(e.peak) + " (" + (dd < 1 ? "today or tomorrow" : dd < 60 ? "in " + dd + " days" : "in " + Math.round(dd / 30.4) + " months") + ").";
+    }
+    q("[data-ecl-next]").addEventListener("click", function () { ecGo(1); });
+    q("[data-ecl-prev]").addEventListener("click", function () { ecGo(-1); });
+    q("[data-ecl-great]").addEventListener("click", function () { if (ecSel) { clock.set(ecSel.peak); clock.pause(); ecSyncSlider(ecSel.peak); } });
+    q("[data-ecl-clear]").addEventListener("click", function () { ecSel = null; ecN.card.hidden = true; ecN.soon.hidden = false; cur.ecr = cur.ecf = cur.eco = ""; cur.read.ecsl = ""; ecSoon(); clock.kick(); });
+    ecN.sl.addEventListener("input", function () { if (ecSel) { clock.pause(); clock.set(ecSel.peak + (+ecN.sl.value) * 60000); } });
+    setTimeout(ecSoon, 900);
+
     var fs = { on: false, native: false, opener: null };
     /* the pin */
     var placeSel = q("[data-place]");
@@ -1240,10 +1470,11 @@
       Object.keys(EXTRA).forEach(function (k) { if (EXTRA[k][0] + ", " + EXTRA[k][1] === place.name) v = k; });
       placeSel.value = v;
     }
-    function setPlace(p) { place = p; store("tc_astro_place", JSON.stringify(p)); if (birth) birth.pin = false; syncPlaceSelect(); evCache = null; cur.lc = null; clock.kick(); }
+    function setPlace(p) { place = p; store("tc_astro_place", JSON.stringify(p)); if (birth) birth.pin = false; syncPlaceSelect(); evCache = null; cur.lc = null; if (ecSel) ecPaintCard(); clock.kick(); }
     /* ----- the sky at a birth: paused at that moment, the pin on the birth place (shown, not saved: the reader's own pin comes back with Back to now) ----- */
     var birth = null;
     function showBirth(b) {
+      if (birth && birth.pin) { place = birth.prev; syncPlaceSelect(); evCache = null; cur.lc = null; }         /* a second birth opened over the first: start again from the reader's own pin */
       var tz = b.z, ymd = b.d.split("-").map(Number), hh = b.t ? parseInt(b.t, 10) : 12, mi = b.t ? parseInt(b.t.split(":")[1], 10) : 0, ms = NaN, notes = [], pin = null;
       try { ms = Astro.localToUtc(ymd[0], ymd[1], ymd[2], hh, mi, tz).ms; } catch (e) { ms = NaN; }
       readNodes.birth.hidden = false;
@@ -1266,7 +1497,7 @@
     function endBirth() {
       readNodes.birth.hidden = true;
       if (!birth) return;
-      if (birth.pin) { place = birth.prev; syncPlaceSelect(); evCache = null; cur.lc = null; }
+      if (birth.pin) { place = birth.prev; syncPlaceSelect(); evCache = null; cur.lc = null; if (ecSel) ecPaintCard(); }
       birth = null; readNodes.birth.hidden = true; clock.kick();
     }
     readNodes.birthBack.addEventListener("click", function () { endBirth(); clock.live(); });
@@ -1510,6 +1741,8 @@
       ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#f6ecd0"; ctx.font = "600 60px " + SERIF; ctx.fillText(DAYS[loc.getUTCDay()] + " " + loc.getUTCDate() + " " + MONTHS[loc.getUTCMonth()] + " " + loc.getUTCFullYear(), Wd / 2, TOP);
       ctx.fillStyle = "#ffb02e"; ctx.font = "400 40px " + SANS; ctx.fillText(Math.floor(tl) + ":" + two(Math.floor((tl % 1) * 60)) + "   " + z.label, Wd / 2, TOP + 62);
+      var ecL = ecSel && Math.abs(ms - ecSel.peak) <= ecSel.win * 60000 ? ecName(ecSel) + " \u00b7 greatest eclipse " + hm(ecSel.peak, 0) + " UTC" : curEc ? "Solar eclipse under way" : curLec ? "Lunar eclipse under way" : "";
+      if (ecL) { ctx.fillStyle = "#ffd23f"; ctx.font = "400 34px " + SANS; ctx.fillText(ecL, Wd / 2, TOP + 118); }
       var body;
       if (!flatOn && !ovalOn) {
         var plate = ctx.createRadialGradient(cx, cy, 0, cx, cy, S / 2); plate.addColorStop(0, L.ring ? "#0d1866" : "#0d2a4a"); plate.addColorStop(1, L.ring ? "#050b33" : "#061424");
@@ -1525,22 +1758,22 @@
         body = Promise.all([svgImage(under, S), svgImage(over, S)]).then(function (im) {
           ctx.drawImage(im[0], PX, BODY, S, S);
           sprite(moonEl, cvMoon, MOON_HALF * 2);
-          sprite(sunEl, cvSunD, SUN_HALF * 2);
+          ctx.globalAlpha = curEc ? SUN_ECL : 1; sprite(sunEl, cvSunD, SUN_HALF * 2); ctx.globalAlpha = 1;
           ctx.drawImage(im[1], PX, BODY, S, S);
         });
       } else if (flatOn) {
-        var y0 = BODY, kf = S / FW, my = y0 + FRT * kf, psi = norm(last.sk.moonLon - last.sk.sunLon), illum = (1 - Math.cos(psi * RAD)) / 2;
+        var y0 = BODY, kf = S / FW, my = y0 + FRT * kf, psi = norm(last.sk.moonLon - last.sk.sunLon), illum = last.ill != null ? last.ill : (1 - Math.cos(psi * RAD)) / 2;
         bezelFlat(ctx, PX, y0, S, BH, cur.flc || 0, my, FMH * kf);
         ctx.fillStyle = "#061424"; ctx.fillRect(PX, y0, S, BH);
         ctx.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
         ctx.drawImage(cvFMap, PX, my, S, FMH * kf); ctx.drawImage(cvFShade, PX, my, S, FMH * kf);
         body = Promise.all([svgImage(fUnder, S, BH), svgImage(fOver, S, BH)]).then(function (im) {
           ctx.drawImage(im[0], PX, y0, S, BH);
-          flatSprites(ctx, kf, PX, my, last.sk, cur.flc || 0, illum);
+          flatSprites(ctx, kf, PX, my, last.sk, cur.flc || 0, illum, curEc);
           ctx.drawImage(im[1], PX, y0, S, BH);
         });
       } else {
-        var y1 = BODY, ko = S / OW, psi2 = norm(last.sk.moonLon - last.sk.sunLon), illum2 = (1 - Math.cos(psi2 * RAD)) / 2;
+        var y1 = BODY, ko = S / OW, psi2 = norm(last.sk.moonLon - last.sk.sunLon), illum2 = last.ill != null ? last.ill : (1 - Math.cos(psi2 * RAD)) / 2;
         bezelOval(ctx, PX + S / 2, y1 + BH / 2, S / 2, BH / 2, 44, 96);
         ctx.save(); ctx.beginPath(); ctx.ellipse(PX + S / 2, y1 + BH / 2, S / 2, BH / 2, 0, 0, 6.2832); ctx.clip();
         ctx.fillStyle = "#061424"; ctx.fillRect(PX, y1, S, BH);
@@ -1549,7 +1782,7 @@
         var pad = 40 * ko;                                        // the two hour numbers on the frame stand half outside the oval: give the top layer a little room
         body = Promise.all([svgImage(oUnder, S, BH), svgImage(oOver, S + 2 * pad, BH, "-40 0 " + (OW + 80) + " " + OH)]).then(function (im) {
           ctx.drawImage(im[0], PX, y1, S, BH);
-          ovalSprites(ctx, ko, PX, y1, last.sk, cur.olc || 0, illum2);
+          ovalSprites(ctx, ko, PX, y1, last.sk, cur.olc || 0, illum2, curEc);
           ctx.restore();
           ctx.drawImage(im[1], PX - pad, y1, S + 2 * pad, BH);
         });
@@ -1583,8 +1816,8 @@
 
     var boot = function () { buildLayers(); paintMap(true); if (ovalOn) ovalResize(); else if (flatOn) flatResize(); clock.kick(); };
     ((opt.zod || opt.hrs) && !W ? ensureWheel() : Promise.resolve()).then(function () { boot(); loadTexture(); });
-    host.TCSunclock = { clock: clock, state: function () { return { place: place, opt: opt, layout: L, last: last }; }, setPlace: setPlace, showBirth: showBirth };
+    host.TCSunclock = { clock: clock, state: function () { return { place: place, opt: opt, layout: L, last: last }; }, setPlace: setPlace, showBirth: showBirth, eclipse: { go: ecGo, show: ecShow, sel: function () { return ecSel; }, near: ecNear, ec: function () { return curEc; }, lunar: function () { return curLec; } } };
   }
 
-  window.TCSunclock = { mount: mount };
+  window.TCSunclock = { mount: mount, _ec: { sky: sky, ecAt: ecAt, ecObs: ecObs, lunarEc: lunarEc } };
 })();

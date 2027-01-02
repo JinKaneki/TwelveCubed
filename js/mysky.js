@@ -8,6 +8,8 @@
    outer three, major aspects only) and the next solar return.  A reflection, not a forecast.
 
    window.TCMySky.mount({ before: node }) -> { setChart(person), refresh() }
+   Also on the home page, under the Sun and Moon clock (js/home.js): mount({ into: node, empty: html, onClock: function (person) {} }) puts the section inside node,
+   shows `empty` when no one is saved, and adds a "See this birth on the clock" button that calls onClock with the person chosen.
    window.TCMySky.compute(person, ms)     -> Promise of the numbers behind the page (used by the tests)
    person = { name, date "YYYY-MM-DD", time "HH:MM" | "", tz, place { name, lat, lon } | null, chosen { sun, moon, rising } } */
 (function () {
@@ -22,6 +24,7 @@
 
   /* ---------- the sky engine, loaded in the same order as TC.loadSky (Chiron before the ephemeris, so the wheel keeps it) ---------- */
   function loadScript(src) {
+    if (window.TCLoadOnce) return window.TCLoadOnce(src);      /* the home page shares one loader between the clock and this section */
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
       s.src = TC.ROOT + src;
@@ -405,7 +408,8 @@
     h += '<p class="hint ms-born">' + esc(bornLine(p)) + " · " + esc(dayLong(now)) + ", " + esc(clock(now)) + ".</p>";
     var hasWheel = false;
     try { h += wheel(d, eso ? "eso" : "plain"); hasWheel = true; } catch (e) { /* the picture is an extra: the words below stand without it */ }
-    h += savesRow(hasWheel);
+    if (hasWheel && /<\/figure>$/.test(h)) h = h.replace(/<\/figure>$/, savesRow(true) + "</figure>");      /* the Save buttons sit under the wheel, inside its figure */
+    else h += savesRow(hasWheel);
 
     /* the Sun and the Moon now */
     var sunLine = d.sunHouse
@@ -506,7 +510,8 @@
     var sec = document.createElement("section");
     sec.className = "mysky"; sec.id = "my-sky"; sec.setAttribute("aria-labelledby", "ms-h");
     sec.innerHTML = '<h2 id="ms-h">My sky today</h2><div class="ms-top" data-ms-top></div><div class="ms-body" data-ms-body></div>';
-    if (cfg && cfg.before && cfg.before.parentNode) cfg.before.parentNode.insertBefore(sec, cfg.before); else document.body.appendChild(sec);
+    if (cfg && cfg.into) { cfg.into.appendChild(sec); sec.classList.add("mysky-home"); }
+    else if (cfg && cfg.before && cfg.before.parentNode) cfg.before.parentNode.insertBefore(sec, cfg.before); else document.body.appendChild(sec);
     var top = sec.querySelector("[data-ms-top]"), body = sec.querySelector("[data-ms-body]");
     var chart = null, who = "", lastPaint = 0, token = 0, lastD = null, lens = savedLens();
     sec.setAttribute("data-lens", lens);
@@ -523,7 +528,7 @@
 
     function paintTop(list) {
       if (!list.length) {
-        top.innerHTML = '<p class="hint">Find your chart below, or open someone from Saved people, and today&rsquo;s sky appears here laid over your Sun, Moon and Rising. It is worked out on this device and nothing is uploaded.</p>';
+        top.innerHTML = cfg && cfg.empty ? cfg.empty : '<p class="hint">Find your chart below, or open someone from Saved people, and today&rsquo;s sky appears here laid over your Sun, Moon and Rising. It is worked out on this device and nothing is uploaded.</p>';
         body.innerHTML = "";
         return;
       }
@@ -535,7 +540,8 @@
       } else {
         h += '<p class="ms-one">For <strong>' + esc(cur.label) + "</strong></p>";
       }
-      h += '<button type="button" class="act-btn ms-refresh" data-ms-refresh>Update now</button></div>';
+      h += '<button type="button" class="act-btn ms-refresh" data-ms-refresh>Update now</button>' +
+        (cfg && cfg.onClock ? '<button type="button" class="act-btn ms-clockb" data-ms-clock title="Open the Sun and Moon clock above at the moment and place of this birth">See this birth on the clock</button>' : "") + "</div>";
       h += '<div class="ms-lens" role="group" aria-label="Reading voice"><span class="ms-lens-l">Read it</span>' +
         [["plain", "Exoteric"], ["eso", "Esoteric"]].map(function (k) {
           return '<button type="button" class="ms-lens-b" data-ms-lens="' + k[0] + '" aria-pressed="' + (lens === k[0]) + '">' + k[1] + "</button>";
@@ -603,7 +609,8 @@
         }
         return;
       }
-      if (ev.target.closest("[data-ms-refresh]")) render(false);
+      if (ev.target.closest("[data-ms-refresh]")) { render(false); return; }
+      if (ev.target.closest("[data-ms-clock]") && cfg && cfg.onClock) { var cc = current(options()); if (cc) cfg.onClock(cc.person); }
     });
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden && lastPaint && Date.now() - lastPaint > 10 * 60000) render(false);

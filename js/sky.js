@@ -166,12 +166,13 @@
         '<figure class="sky-wheel" data-wheel></figure>' +
         '<div class="sky-side" data-side></div>' +
       '</div>' +
+      '<div class="sky-portrait" data-portrait hidden></div>' +
       '<div class="sky-extra" data-extra></div>' +
       '<p class="sky-links" data-links></p>' +
       '<p class="sky-fine" data-fine></p>' +
       '</div>';
 
-    var card = box.querySelector(".sky-card"), wheel = box.querySelector("[data-wheel]"), side = box.querySelector("[data-side]"), extra = box.querySelector("[data-extra]"), links = box.querySelector("[data-links]"), fine = box.querySelector("[data-fine]");
+    var card = box.querySelector(".sky-card"), wheel = box.querySelector("[data-wheel]"), side = box.querySelector("[data-side]"), extra = box.querySelector("[data-extra]"), links = box.querySelector("[data-links]"), fine = box.querySelector("[data-fine]"), portrait = box.querySelector("[data-portrait]");
     var timer = 0, modal = null, zoom = 1;
 
     function currentSvg(extra) {
@@ -299,6 +300,7 @@
       side.innerHTML = sideHtml();
       extra.innerHTML = extraHtml();
       links.innerHTML = linksHtml();
+      paintPortrait();
       fine.textContent = fineText();
       if (modal && modal.open) fillModal();
     }
@@ -392,6 +394,64 @@
       }
       extra.setAttribute("data-n", String(n));
       return h;
+    }
+
+    /* ---------- the sky's own portrait (home page only): the Sun, Moon and Rising of this moment as one of the 1,728 portraits ---------- */
+    var spKey = "", spIn = null;
+    function signOfAt(key, ms) { return E.split(E.lonOf(key, ms)).sign; }
+    function risingOfAt(ms, inp) { return E.split(E.houses(ms, inp.lat, inp.lon).asc).sign; }
+    function nextRisingChange(ms, inp) {                     // the moment the Rising next changes sign: stepped forward three minutes at a time, then halved; null if none within nine hours
+      var cur = risingOfAt(ms, inp), step = 180000, lim = ms + 9 * 3600000, t = ms, found = false, lo, hi, mid;
+      while (t < lim) { t += step; if (risingOfAt(t, inp) !== cur) { found = true; break; } }
+      if (!found) return null;
+      lo = t - step; hi = t;
+      while (hi - lo > 15000) { mid = (lo + hi) / 2; if (risingOfAt(mid, inp) === cur) lo = mid; else hi = mid; }
+      return hi;
+    }
+    function inText(ms) {
+      var m = Math.max(1, Math.round(ms / 60000)), h;
+      if (m < 3) return "a minute or two";
+      if (m < 60) return "about " + (m < 10 ? m : Math.round(m / 5) * 5) + " minutes";
+      h = Math.floor(m / 60); m = Math.round((m % 60) / 5) * 5; if (m === 60) { h += 1; m = 0; }
+      return "about " + h + " h" + (m ? " " + m + " min" : "");
+    }
+    function paintPortrait() {
+      if (cfg.mode !== "now" || !portrait || !TC || !TC.titleOf || !TC.readHref) return;
+      var c = st.chart, i = st.input, k, S = "", M = "", R, tn, nx = null, key;
+      if (!c || !c.angles || i.lat == null || !isFinite(i.lat)) { portrait.hidden = true; return; }
+      for (k = 0; k < c.bodies.length; k++) { if (c.bodies[k].key === "sun") S = c.bodies[k].sign; else if (c.bodies[k].key === "moon") M = c.bodies[k].sign; }
+      if (!S || !M) { portrait.hidden = true; return; }
+      R = E.split(c.angles.asc).sign;
+      try {
+        tn = nextRisingChange(i.ms, i);
+        if (tn) nx = { t: tn, s: signOfAt("sun", tn + 60000), m: signOfAt("moon", tn + 60000), r: E.split(E.houses(tn + 60000, i.lat, i.lon).asc).sign };
+      } catch (e) { nx = null; }
+      key = [S, M, R, i.place || "", nx ? nx.s + nx.m + nx.r : ""].join("|");
+      if (key !== spKey) {
+        spKey = key;
+        var t = TC.titleOf(S, M, R), e2 = TC.essenceOf(S, M, R), esc2 = TC.esc, h, lights = [["Sun", S], ["Moon", M], ["Rising", R]];
+        h = '<h3 class="sp-h">The sky&rsquo;s own portrait, right now</h3>' +
+          '<a class="sp-card" href="' + TC.readHref(S, M, R) + '"><span class="sp-trio">' +
+          lights.map(function (l) { return '<span class="sp-l"><span class="sp-lab">' + l[0] + "</span>" + TC.glyph(l[1]) + " " + esc2(l[1]) + "</span>"; }).join("") + "</span>" +
+          '<span class="sp-title">' + (t ? esc2(t) : "Still being written") + "</span>" +
+          '<span class="sp-ess">' + (t ? esc2(e2) : "This combination does not have its portrait yet, but its page is open.") + "</span>" +
+          '<span class="sp-go">' + (t ? "Read this portrait" : "Open its page") + " &rarr;</span></a><div class=\"sp-side\">";
+        if (!t && TC.pairOf && TC.pairHref) {                     // the portrait is not written yet: its three pair readings are, or most of them
+          var ps = [["Sun and Rising", "sun-rising", S, R], ["Moon and Rising", "moon-rising", M, R], ["Sun and Moon", "sun-moon", S, M]].map(function (x) {
+            var pt = TC.pairOf(x[1], x[2], x[3])[0];
+            return pt ? '<a href="' + TC.pairHref(x[1], x[2], x[3]) + '">' + x[0] + "</a>, &ldquo;" + esc2(pt) + "&rdquo;" : "";
+          }).filter(Boolean);
+          if (ps.length) h += '<p class="sp-pairs">Until it is written, read its parts: ' + ps.join(" &middot; ") + ".</p>";
+        }
+        if (nx) {
+          var nt = TC.titleOf(nx.s, nx.m, nx.r);
+          h += '<p class="sp-next">In <span data-sp-in></span> the Rising moves to ' + esc2(nx.r) + ' and the sky becomes <a href="' + TC.readHref(nx.s, nx.m, nx.r) + '">' + esc2(nx.s) + " Sun, " + esc2(nx.m) + " Moon, " + esc2(nx.r) + " Rising</a>" + (nt ? ", &ldquo;" + esc2(nt) + "&rdquo;" : "") + ".</p>";
+        }
+        h += '<p class="sp-note">The Sun and the Moon are the same everywhere at this moment. The Rising is for ' + esc2(i.place || "this place") + " and changes sign about every two hours, so a place far to the east or west has another one.</p>";
+        portrait.innerHTML = h + "</div>"; spIn = portrait.querySelector("[data-sp-in]");
+      }
+      if (spIn && nx) spIn.textContent = inText(nx.t - i.ms);
+      portrait.hidden = false;
     }
 
     function linksHtml() {
